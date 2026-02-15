@@ -3,7 +3,7 @@
 #include "Product.h"
 
 int main() {
-    Product p(101, "Laptop", 1500.00, 10, "Electronics");
+    Product p(101, "Laptop", 1500.00, 10, "Electronics" , true);
 
     // Test getters
     assert(p.getProductID() == 101);

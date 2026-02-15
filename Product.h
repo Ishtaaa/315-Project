@@ -8,18 +8,24 @@ class Product {
     double price;
     int quantity;
     std::string category;
+    bool requiresSpecialHandling;
     
     public :
-    Product(int id, std::string name, double price, int quantity, std::string category) {
+    Product(int id, std::string name, double price, int quantity, std::string category, bool specialHandling ) {
         this->productID = id;
         this->productName = name;
         this->price = price;
         this->quantity = quantity;
         this->category = category;
+        this->requiresSpecialHandling = specialHandling;
     };
     virtual ~Product() = default;
     virtual std::string getProductInfo() const {
-        return "Product ID: " + std::to_string(productID) + ", Name: " + productName + ", Price: $" + std::to_string(price) + ", Quantity: " + std::to_string(quantity) + ", Category: " + category;
+        return "Product ID: " + std::to_string(productID) + ", Name: " + productName + ", Price: $" + std::to_string(price) + ", Quantity: " + std::to_string(quantity) + ", Category: " + category + ", Requires Special Handling: " + (requiresSpecialHandling ? "Yes" : "No")    ;
+    }
+    virtual double calculateFinalPrice() const {
+        // Base price with no tax
+        return price;
     }
     int getProductID() const {
         return productID;
