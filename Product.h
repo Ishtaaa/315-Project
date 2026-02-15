@@ -18,6 +18,9 @@ class Product {
         this->category = category;
     };
     virtual ~Product() = default;
+    virtual std::string getProductInfo() const {
+        return "Product ID: " + std::to_string(productID) + ", Name: " + productName + ", Price: $" + std::to_string(price) + ", Quantity: " + std::to_string(quantity) + ", Category: " + category;
+    }
     int getProductID() const {
         return productID;
     }
@@ -40,6 +43,14 @@ class Product {
     void setQuantity(int newQuantity) {
         quantity = newQuantity;
     }
+    void reduceQuantity(int amount) {
+        if (amount <= quantity) {
+            quantity -= amount;
+        } else {
+            cout << "Not enough stock to reduce by " << amount << ". Current quantity: " << quantity << endl;
+        }
+    }
+    
 
     
 
