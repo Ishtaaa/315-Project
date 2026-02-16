@@ -1,27 +1,27 @@
-#include <iostream>
-using namespace std;
-#include "Product.h";
+#ifndef FOOD_H 
+#define FOOD_H
+
+#include "Product.h"
+#include <string>
 
 class Food : public Product {
 private:
     std::string expirationDate;
-    double discountRate;  // 0.0 to 1.0
+    double discountRate;  // 0.0 to 1.0 (0% to 100%)
     
 public:
+    // Constructor
     Food(int id, std::string name, double price, int qty,
-                std::string expiry, double discount);
+         std::string category, bool specialHandling,
+         std::string expiry, double discount);
     
-    double calculateFinalPrice() const override {
-        // 5% tax, apply discount
-        double taxed = getPrice() * 1.05;
-        return taxed * (1.0 - discountRate);
-    }
+    // Override pure virtual methods
+    double calculateFinalPrice() const override;
+    std::string getProductInfo() const override;
     
-    std::string getProductInfo() const override {
-        // Return formatted string with expiry info
-        return Product::getProductInfo() + ", Expiration Date: " + expirationDate + ", Discount Rate: " + to_string(discountRate * 100) + "%";
-    }
-    
-    std::string getExpirationDate() const { return expirationDate; }
-    double getDiscount() const { return discountRate; }
+    // Food-specific getters
+    std::string getExpirationDate() const;
+    double getDiscountRate() const;
 };
+
+#endif // FOOD_H

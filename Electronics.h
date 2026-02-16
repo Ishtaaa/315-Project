@@ -1,6 +1,8 @@
-#include <iostream>
-using namespace std;
-#include "Product.h";
+#ifndef ELECTRONICS_H
+#define ELECTRONICS_H
+
+#include "Product.h"
+#include <string>
 
 class Electronics : public Product {
 private:
@@ -8,19 +10,18 @@ private:
     std::string manufacturer;
     
 public:
+    // Constructor
     Electronics(int id, std::string name, double price, int qty, 
+                std::string category, bool specialHandling,
                 int warranty, std::string manuf);
     
-    double calculateFinalPrice() const override {
-        // 15% tax for electronics
-        return getPrice() * 1.15;
-    }
+    // abstract methods
+    double calculateFinalPrice() const override;
+    std::string getProductInfo() const override;
     
-    std::string getProductInfo() const override {
-        // Return formatted string with all info
-        return Product::getProductInfo() + ", Warranty: " + to_string(warrantyMonths) + " months, Manufacturer: " + manufacturer;
-    }
-    
-    int getWarranty() const { return warrantyMonths; }
-    std::string getManufacturer() const { return manufacturer; }
+    //  getters
+    int getWarrantyMonths() const;
+    std::string getManufacturer() const;
 };
+
+#endif 

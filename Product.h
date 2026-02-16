@@ -1,63 +1,47 @@
-#include <iostream>
-using namespace std; 
+ // header guard to prevent multiple inclusions everytime this header is included in a derived class
+ //checks if it is defined, if not it defines it and includes the content of the header file. 
+ //If it is defined and if so it skips the content to avoid redefinition errors  
 
-class Product {
-    private :
+#ifndef PRODUCT_H
+#define PRODUCT_H
+
+#include <string>
+#include <iostream>
+
+class Product
+{
+protected: //  so derived classes can access if needed
     int productID;
     std::string productName;
     double price;
     int quantity;
     std::string category;
     bool requiresSpecialHandling;
-    
-    public :
-    Product(int id, std::string name, double price, int quantity, std::string category, bool specialHandling ) {
-        this->productID = id;
-        this->productName = name;
-        this->price = price;
-        this->quantity = quantity;
-        this->category = category;
-        this->requiresSpecialHandling = specialHandling;
-    };
+
+public:
+    // Constructor declaration 
+    Product(int id, std::string name, double price, int quantity,
+            std::string category, bool specialHandling);
+
+    // Virtual destructor
     virtual ~Product() = default;
-    virtual std::string getProductInfo() const {
-        return "Product ID: " + std::to_string(productID) + ", Name: " + productName + ", Price: $" + std::to_string(price) + ", Quantity: " + std::to_string(quantity) + ", Category: " + category + ", Requires Special Handling: " + (requiresSpecialHandling ? "Yes" : "No")    ;
-    }
-    virtual double calculateFinalPrice() const {
-        // Base price with no tax
-        return price;
-    }
-    int getProductID() const {
-        return productID;
-    }
-    std::string getProductName() const {
-        return productName;
-    }
-    double getPrice() const {
-        return price;
-    }
-    int getQuantity() const {
-        return quantity;
-    }
-    std::string getCategory() const {
-        return category;
-    }
 
-    void setPrice(double newPrice) {
-        price = newPrice;
-    }
-    void setQuantity(int newQuantity) {
-        quantity = newQuantity;
-    }
-    void reduceQuantity(int amount) {
-        if (amount <= quantity) {
-            quantity -= amount;
-        } else {
-            cout << "Not enough stock to reduce by " << amount << ". Current quantity: " << quantity << endl;
-        }
-    }
-    
+    // Pure virtual methods - must be overridden by derived classes
+    virtual double calculateFinalPrice() const = 0;
+    virtual std::string getProductInfo() const = 0;
 
-    
+    // Getters
+    int getProductID() const;
+    std::string getProductName() const;
+    double getPrice() const;
+    int getQuantity() const;
+    std::string getCategory() const;
+    bool needsSpecialHandling() const;
 
+    // Setters
+    void setPrice(double newPrice);
+    void setQuantity(int newQuantity);
+    void reduceQuantity(int amount);
 };
+
+#endif 
