@@ -1,8 +1,8 @@
 #include <iostream>
 #include <memory>
 #include <cassert>
-#include "Electronics.h"
-#include "Food.h"
+#include "../include/Electronics.h"
+#include "../include/Food.h"
 
 //ai generated test code for Product hierarchy
 
