@@ -6,8 +6,8 @@ A high-performance console application simulating real-world logistics operation
 
 - **Multi-Warehouse Management**: Coordinate inventory across distributed warehouse locations
 - **Real-Time Transaction Processing**: Handle concurrent buy/sell operations without data corruption
-- **Thread-Safe Operations**: Implements locks, semaphores, and atomic operations for data consistency
-- **Performance Monitoring**: Track system metrics and transaction throughput
+- **Thread-Safe Operations**: Implements mutex for data consistency
+- **Performance Monitoring**: Track system metrics (possibly)??
 
 ## Project Structure
 
