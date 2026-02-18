@@ -64,9 +64,7 @@ echo ========================================
 echo.
 
 REM Optional: Run the test automatically
-choice /C YN /M "Run tests now?"
-if errorlevel 2 goto end
-if errorlevel 1 goto runtest
+
 
 :runtest
 echo.
