@@ -13,17 +13,28 @@ A high-performance console application simulating real-world logistics operation
 
 ```
 Comp315-Project/
-├── src/
+├── src/ (source for the application)
+│   ├── Main.cpp
+│   └── Menu.cpp
 │   
-├── lib/
+├── lib/ (class implementations)
 │   ├── Product.cpp
 │   ├── Food.cpp
+│   ├── InventoryManager.cpp
+│   ├── Order.cpp
+│   ├── Warehouse.cpp
+│   ├── Data.cpp  (loads sample products)
 │   └── Electronics.cpp
-├── include/
+├── include/ (class definitions)
 │   ├── Product.h
+│   ├── InventoryManager.h
+│   ├── Order.h
+│   ├── Data.h
 │   ├── Food.h
+│   ├── Warehouse.h
 │   └── Electronics.h
-├── tests/
+├── tests/ (unit tests)
+│   ├── Inventory_test.cpp
 │   └── Product_test.cpp
 ├── Readme.md
 └── .gitignore

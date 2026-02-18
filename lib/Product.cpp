@@ -1,4 +1,4 @@
-#include "Product.h"
+#include "../include/Product.h"
 
 // Constructor 
 Product::Product(int id, std::string name, double price, int quantity, 
