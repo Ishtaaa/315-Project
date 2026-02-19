@@ -9,7 +9,7 @@
 class WarehouseNetwork {
 private:
     std::vector<std::shared_ptr<Warehouse>> warehouses;
-    std::map<int, std::vector<std::shared_ptr<Warehouse>>> productWarehouseMap;  // productID -> list of warehouses that have it
+    mutable std::mutex networkMutex;  // Protects the warehouses vector for phase 2 (thread safety)
     
 public:
     WarehouseNetwork() = default;

@@ -23,11 +23,13 @@ Comp315-Project/
 │   ├── InventoryManager.cpp
 │   ├── Order.cpp
 │   ├── Warehouse.cpp
+│   ├── WarehouseNetwork.cpp
 │   ├── Data.cpp  (loads sample products)
 │   └── Electronics.cpp
 ├── include/ (class definitions)
 │   ├── Product.h
 │   ├── InventoryManager.h
+│   ├── WarehouseNetwork.h
 │   ├── Order.h
 │   ├── Data.h
 │   ├── Food.h
