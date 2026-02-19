@@ -63,7 +63,6 @@ echo Executable: output\Product_test.exe
 echo ========================================
 echo.
 
-REM Optional: Run the test automatically
 
 
 :runtest
