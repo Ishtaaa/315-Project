@@ -5,22 +5,22 @@
 #include <mutex>
 #include <vector>
 #include <thread>
-#include "../include/WarehouseNetwork.h"
-#include "../include/Order.h"
+#include "Product.h"
+#include "WarehouseNetwork.h"
+#include "Orders.h"
 
 class InventoryManager {
 private:
 
     std::shared_ptr<WarehouseNetwork> network;
     
-    // ===== THREADING & SYNCHRONIZATION (ALL MUTEX-BASED) =====
     mutable std::mutex managerMutex;     // Protects manager-level operations
     mutable std::mutex logMutex;         // Protects console output
     mutable std::mutex orderHistoryMutex; // Protects order history
     mutable std::mutex statsMutex;       // Protects statistics
     
     // order tracking
-    std::vector<Order> orderHistory;
+    std::vector<Orders> orderHistory;
     int nextOrderID;  // Protected by managerMutex
     
     //stats
@@ -29,39 +29,39 @@ private:
     int failedOrders;           // Protected by statsMutex
     double totalRevenue;        // Protected by statsMutex
     
-    // ===== PRIVATE HELPERS =====
-    void logMessage(const std::string& message);
+    // helper functions
+    void logMessage(const std::string& message) const;
     void updateStatistics(bool success, double revenue);
-    Order createOrder(int productID, int quantity);
+    Orders createOrder(int productID, int quantity);
     
 public:
-    // ===== CONSTRUCTOR =====
+    
     explicit InventoryManager(std::shared_ptr<WarehouseNetwork> warehouseNetwork);
     
-    // ===== SINGLE ORDER PROCESSING (thread-safe with mutex) =====
+    // single order processing - thread-safe using mutex
     bool processOrder(int productID, int quantity);
-    bool processOrder(const Order& order);
+    bool processOrder(const Orders& order);
     
-    // ===== MULTI-THREADED ORDER PROCESSING =====
+    // multi threaded order processing simulation
     void simulateConcurrentOrders(int numThreads, int ordersPerThread);
     
-    // ===== PRODUCT SEARCH (thread-safe) =====
+    // product search and display
     std::shared_ptr<Product> findProduct(int productID) const;
     std::vector<std::shared_ptr<Product>> getAllProducts() const;
     std::vector<std::shared_ptr<Product>> searchByCategory(const std::string& category) const;
     std::vector<std::shared_ptr<Product>> searchByWarehouse(const std::string& warehouseID) const;
     
-    // ===== SORTING (STL algorithms - required) =====
+    // statistics and reporting
     std::vector<std::shared_ptr<Product>> sortProductsByPrice() const;
     std::vector<std::shared_ptr<Product>> sortProductsByQuantity() const;
     std::vector<std::shared_ptr<Product>> sortProductsByName() const;
     
-    // ===== ORDER HISTORY =====
-    std::vector<Order> getOrderHistory() const;
-    std::vector<Order> getSuccessfulOrders() const;
-    std::vector<Order> getFailedOrders() const;
+    // order history
+    std::vector<Orders> getOrderHistory() const;
+    std::vector<Orders> getSuccessfulOrders() const;
+    std::vector<Orders> getFailedOrders() const;
     
-    // ===== STATISTICS (all thread-safe with mutex) =====
+    // statistics getters
     int getTotalOrders() const;
     int getSuccessfulOrderCount() const;
     int getFailedOrderCount() const;
@@ -70,18 +70,16 @@ public:
     int getTotalProducts() const;
     int getTotalWarehouses() const;
     
-    // ===== DISPLAY =====
+    // display functions
     void displayAllProducts() const;
-    void displayStatistics() const;
     void displayWarehouseStatus() const;
     void displayOrderHistory() const;
     
-    // ===== WAREHOUSE ACCESS =====
+    // network access
     std::shared_ptr<WarehouseNetwork> getNetwork() const { return network; }
     
 private:
-    // ===== THREAD WORKER FUNCTION =====
+    // thread worker for simulating concurrent orders - phase 2
     void orderProcessingWorker(int threadID, int numOrders);
 };
-
-#endif // INVENTORY_MANAGER_H
+#endif 

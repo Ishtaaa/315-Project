@@ -19,7 +19,7 @@ public:
     double calculateFinalPrice() const override;
     std::string getProductInfo() const override;
     
-    // Food-specific getters
+    // getters
     std::string getExpirationDate() const;
     double getDiscountRate() const;
 };
