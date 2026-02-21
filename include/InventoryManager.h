@@ -32,23 +32,23 @@ private:
     // helper functions
     void logMessage(const std::string& message) const;
     void updateStatistics(bool success, double revenue);
-    Orders createOrder(int productID, int quantity);
+    Orders createOrder(int productID, int quantity); //uses std::lock_guard<std::mutex> lock(managerMutex) to ensure thread safety when creating orders and incrementing order ID
     
 public:
-    
-    explicit InventoryManager(std::shared_ptr<WarehouseNetwork> warehouseNetwork);
+    //uses std::move to efficiently initialize the network pointer without unnecessary copying -- memory safe
+    explicit InventoryManager(std::shared_ptr<WarehouseNetwork> warehouseNetwork); // constructor to initialize the network 
     
     // single order processing - thread-safe using mutex
-    bool processOrder(int productID, int quantity);
-    bool processOrder(const Orders& order);
+    bool processOrder(int productID, int quantity); //uses createOrder to generate an order and processes it 
+    bool processOrder(const Orders& order); // overloaded version to process an existing order object 
     
     // multi threaded order processing simulation
-    void simulateConcurrentOrders(int numThreads, int ordersPerThread);
+    void simulateConcurrentOrders(int numThreads, int ordersPerThread); //reserves threads and starts them to process orders concurrently, then joins them in a forloop to ensure completion
     
     // product search and display
-    std::shared_ptr<Product> findProduct(int productID) const;
-    std::vector<std::shared_ptr<Product>> getAllProducts() const;
-    std::vector<std::shared_ptr<Product>> searchByCategory(const std::string& category) const;
+    std::shared_ptr<Product> findProduct(int productID) const; //uses if statements to check if network is valid and then calls findProduct on the network, returns nullptr if not found or network is invalid
+    std::vector<std::shared_ptr<Product>> getAllProducts() const; //uses if statements to check if network is valid and then calls getAllProducts on the network, returns empty vector if network is invalid
+    std::vector<std::shared_ptr<Product>> searchByCategory(const std::string& category) const; //uses product vector
     std::vector<std::shared_ptr<Product>> searchByWarehouse(const std::string& warehouseID) const;
     
     // statistics and reporting

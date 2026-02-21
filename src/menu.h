@@ -9,9 +9,18 @@ private:
 std::shared_ptr<InventoryManager> manager;
 bool running;
 
-void displayMainMenu() const;
+void displayMainMenu() ;
+void displaySeperator();
+void displayHeader(const std::string& title);
+
+
+
+void viewAllWarehouses();
+void viewWarehouseInventory();
 void displayAllProducts();
 void searchByProduct();
+void searchByCategory();
+void searchByName();
 void sortByPrice();
 void sortByQuantity();
 void sortByName();

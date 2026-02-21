@@ -60,27 +60,11 @@ bool InventoryManager::processOrder(const Orders& order) {
 
 void InventoryManager::simulateConcurrentOrders(int numThreads, int ordersPerThread) {
     std::vector<std::thread> threads;
-    threads.reserve(numThreads);
-    for (int t = 0; t < numThreads; ++t)
-        threads.emplace_back(&InventoryManager::orderProcessingWorker, this, t, ordersPerThread);
-    for (auto& th : threads)
-        if (th.joinable()) th.join();
+
 }
 
 void InventoryManager::orderProcessingWorker(int threadID, int numOrders) {
-    (void)threadID;
-    if (!network) return;
-    auto warehouses = network->getAllWarehouses();
-    if (warehouses.empty()) return;
-    for (int i = 0; i < numOrders; ++i) {
-        auto products = network->getAllProducts();
-        if (products.empty()) continue;
-        size_t idx = static_cast<size_t>(i) % products.size();
-        int productID = products[idx]->getProductID();
-        int maxQty = products[idx]->getQuantity();
-        int quantity = maxQty > 0 ? (1 + (i % maxQty)) : 1;
-        processOrder(productID, quantity);
-    }
+
 }
 
 std::shared_ptr<Product> InventoryManager::findProduct(int productID) const {
@@ -94,8 +78,8 @@ std::vector<std::shared_ptr<Product>> InventoryManager::getAllProducts() const {
 std::vector<std::shared_ptr<Product>> InventoryManager::searchByCategory(const std::string& category) const {
     auto all = getAllProducts();
     std::vector<std::shared_ptr<Product>> result;
-    std::copy_if(all.begin(), all.end(), std::back_inserter(result),
-        [&category](const std::shared_ptr<Product>& p) { return p && p->getCategory() == category; });
+// Use std::copy_if to filter products by category
+
     return result;
 }
 
@@ -107,28 +91,19 @@ std::vector<std::shared_ptr<Product>> InventoryManager::searchByWarehouse(const 
 
 std::vector<std::shared_ptr<Product>> InventoryManager::sortProductsByPrice() const {
     auto v = getAllProducts();
-    std::sort(v.begin(), v.end(),
-        [](const std::shared_ptr<Product>& a, const std::shared_ptr<Product>& b) {
-            return a && b && a->getPrice() < b->getPrice();
-        });
+  
     return v;
 }
 
 std::vector<std::shared_ptr<Product>> InventoryManager::sortProductsByQuantity() const {
     auto v = getAllProducts();
-    std::sort(v.begin(), v.end(),
-        [](const std::shared_ptr<Product>& a, const std::shared_ptr<Product>& b) {
-            return a && b && a->getQuantity() < b->getQuantity();
-        });
+   
     return v;
 }
 
 std::vector<std::shared_ptr<Product>> InventoryManager::sortProductsByName() const {
     auto v = getAllProducts();
-    std::sort(v.begin(), v.end(),
-        [](const std::shared_ptr<Product>& a, const std::shared_ptr<Product>& b) {
-            return a && b && a->getProductName() < b->getProductName();
-        });
+    
     return v;
 }
 
@@ -139,17 +114,13 @@ std::vector<Orders> InventoryManager::getOrderHistory() const {
 
 std::vector<Orders> InventoryManager::getSuccessfulOrders() const {
     std::vector<Orders> result;
-    std::lock_guard<std::mutex> lock(orderHistoryMutex);
-    std::copy_if(orderHistory.begin(), orderHistory.end(), std::back_inserter(result),
-        [](const Orders& o) { return o.getOrderStatus() == "Fulfilled"; });
+   
     return result;
 }
 
 std::vector<Orders> InventoryManager::getFailedOrders() const {
     std::vector<Orders> result;
-    std::lock_guard<std::mutex> lock(orderHistoryMutex);
-    std::copy_if(orderHistory.begin(), orderHistory.end(), std::back_inserter(result),
-        [](const Orders& o) { return o.getOrderStatus() == "Failed"; });
+   
     return result;
 }
 
@@ -188,9 +159,6 @@ int InventoryManager::getTotalWarehouses() const {
 }
 
 void InventoryManager::displayAllProducts() const {
-    auto products = getAllProducts();
-    for (const auto& p : products)
-        logMessage(p ? p->getProductInfo() : "(null)");
 }
 
 void InventoryManager::displayWarehouseStatus() const {
