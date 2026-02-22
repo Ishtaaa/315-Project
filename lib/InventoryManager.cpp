@@ -36,6 +36,8 @@ bool InventoryManager::processOrder(int productID, int quantity) {
     return processOrder(order);
 }
 
+
+/// Processes a customer order and updates inventory, revenue statistics, and order history.
 bool InventoryManager::processOrder(const Orders& order) {
     int productID = order.getProductId();
     int quantity = order.getQuantityOrdered();
@@ -60,11 +62,11 @@ bool InventoryManager::processOrder(const Orders& order) {
 
 void InventoryManager::simulateConcurrentOrders(int numThreads, int ordersPerThread) {
     std::vector<std::thread> threads;
-
+    //to be implemented in phase 2
 }
 
 void InventoryManager::orderProcessingWorker(int threadID, int numOrders) {
-
+ // to be implemented in phase 2
 }
 
 std::shared_ptr<Product> InventoryManager::findProduct(int productID) const {
@@ -91,19 +93,20 @@ std::vector<std::shared_ptr<Product>> InventoryManager::searchByWarehouse(const 
 
 std::vector<std::shared_ptr<Product>> InventoryManager::sortProductsByPrice() const {
     auto v = getAllProducts();
+    //will be functional in phase 2
   
     return v;
 }
 
 std::vector<std::shared_ptr<Product>> InventoryManager::sortProductsByQuantity() const {
     auto v = getAllProducts();
-   
+   //will be functional in phase 2
     return v;
 }
 
 std::vector<std::shared_ptr<Product>> InventoryManager::sortProductsByName() const {
     auto v = getAllProducts();
-    
+    //will be functional in phase 2
     return v;
 }
 

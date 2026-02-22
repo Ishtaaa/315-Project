@@ -28,9 +28,8 @@ void handleProcessOrder();
 void displayStatistics();
 void MultiThreadedDemoProcessing();
 
-void clearScreen();
-void pause();
-int getIntInput(const std::string& prompt);
+
+int getIntInput(const std::string prompt);
 
 public:
 explicit Menu(std::shared_ptr<InventoryManager> mgr);
