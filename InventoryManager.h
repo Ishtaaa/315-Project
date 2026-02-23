@@ -27,7 +27,7 @@ private:
     double totalRevenue;        // Protected by statsMutex
     
     // helper functions
-    void logMessage(const std::string& message) const;
+    void logMessage(const std::string& message) ;
     void updateStatistics(bool success, double revenue);
     //Orders createOrder(int productID, int quantity); //uses std::lock_guard<std::mutex> lock(managerMutex) to ensure thread safety when creating orders and incrementing order ID
     
@@ -43,34 +43,34 @@ public:
     void simulateConcurrentOrders(int numThreads, int ordersPerThread); //reserves threads and starts them to process orders concurrently, then joins them in a forloop to ensure completion
     
     // product search and display
-    std::shared_ptr<Product> findProduct(int productID) const; //uses if statements to check if network is valid and then calls findProduct on the network, returns nullptr if not found or network is invalid
-    std::vector<std::shared_ptr<Product>> getAllProducts() const; //uses if statements to check if network is valid and then calls getAllProducts on the network, returns empty vector if network is invalid
-    std::vector<std::shared_ptr<Product>> searchByCategory(const std::string& category) const; //uses product vector
-    std::vector<std::shared_ptr<Product>> searchByWarehouse(const std::string& warehouseID) const;
+    std::shared_ptr<Product> findProduct(int productID) ; //uses if statements to check if network is valid and then calls findProduct on the network, returns nullptr if not found or network is invalid
+    std::vector<std::shared_ptr<Product>> getAllProducts() ; //uses if statements to check if network is valid and then calls getAllProducts on the network, returns empty vector if network is invalid
+    std::vector<std::shared_ptr<Product>> searchByCategory(const std::string& category) ; //uses product vector
+    std::vector<std::shared_ptr<Product>> searchByWarehouse(const std::string& warehouseID) ;
     
     // statistics and reporting
-    std::vector<std::shared_ptr<Product>> sortProductsByPrice() const;
-    std::vector<std::shared_ptr<Product>> sortProductsByQuantity() const;
-    std::vector<std::shared_ptr<Product>> sortProductsByName() const;
+    std::vector<std::shared_ptr<Product>> sortProductsByPrice() ;
+    std::vector<std::shared_ptr<Product>> sortProductsByQuantity() ;
+    std::vector<std::shared_ptr<Product>> sortProductsByName() ;
     
     // order history
-   // std::vector<Orders> getOrderHistory() const;
-   // std::vector<Orders> getSuccessfulOrders() const;
-   // std::vector<Orders> getFailedOrders() const;
+   // std::vector<Orders> getOrderHistory() ;
+   // std::vector<Orders> getSuccessfulOrders() ;
+   // std::vector<Orders> getFailedOrders() ;
     
     // statistics getters
-    int getTotalOrders() const;
-    int getSuccessfulOrderCount() const;
-    int getFailedOrderCount() const;
-    double getSuccessRate() const;
-    double getTotalRevenue() const;
-    int getTotalProducts() const;
-    int getTotalWarehouses() const;
+    int getTotalOrders() ;
+    int getSuccessfulOrderCount() ;
+    int getFailedOrderCount() ;
+    double getSuccessRate() ;
+    double getTotalRevenue() ;
+    int getTotalProducts() ;
+    int getTotalWarehouses() ;
     
     // display functions
-    void displayAllProducts() const;
-    void displayWarehouseStatus() const;
-    void displayOrderHistory() const;
+    void displayAllProducts() ;
+    void displayWarehouseStatus() ;
+    void displayOrderHistory() ;
     
     // network access
    // std::shared_ptr<WarehouseNetwork> getNetwork() const { return network; }
