@@ -9,6 +9,9 @@ InventoryManager::InventoryManager(std::vector<std::shared_ptr<Product>> product
     inventory = std::move(products);
     //constructor implementation - initializes the inventory using move for memory efficiency
 }
+void InventoryManager::addProduct(std::shared_ptr<Product> product) {
+    inventory.push_back(product);
+}
 
 void InventoryManager::processOrder(int productID, int quantity) {
     // implementation of order processing - will be implemented in phase 2
