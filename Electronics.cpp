@@ -13,7 +13,7 @@ Electronics::Electronics(int id, std::string name, double price, int qty,
 double Electronics::calculateFinalPrice() const
 {
     // 15% tax for electronics
-    return getPrice() * 1.15;
+    return getPrice() * taxRate;
 }
 
 std::string Electronics::getProductInfo() const

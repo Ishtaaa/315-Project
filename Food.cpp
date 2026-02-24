@@ -18,8 +18,7 @@ Food::Food(int id, std::string name, double price, int qty,
 
 double Food::calculateFinalPrice() const
 {
-    // 5% tax for food, then apply discount
-    double withTax = getPrice() * 1.05;
+    double withTax = getPrice() * taxRate;
     return withTax * (1.0 - discountRate);
 }
 

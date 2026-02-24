@@ -8,7 +8,7 @@ class Food : public Product {
 private:
     std::string expirationDate;
     double discountRate;  // 0.0 to 1.0 (0% to 100%)
-    
+    const double taxRate = 1.05; 
 public:
     // Constructor
     Food(int id, std::string name, double price, int qty,
