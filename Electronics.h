@@ -8,7 +8,7 @@ class Electronics : public Product {
 private:
     int warrantyMonths;
     std::string manufacturer;
-    
+    int taxRate = 1.15; // 15% tax for electronics
 public:
     // Constructor
     Electronics(int id, std::string name, double price, int qty, 
