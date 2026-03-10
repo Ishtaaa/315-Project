@@ -2,6 +2,7 @@
 #include <sstream>
 #include <iomanip>
 
+// Food product. Adds an expiration date and a discount on top of base Product.
 Food::Food(int id, std::string name, double price, int qty,
            std::string category, bool specialHandling,
            std::string expiry, double discount)
@@ -9,7 +10,7 @@ Food::Food(int id, std::string name, double price, int qty,
       expirationDate(expiry), discountRate(discount)
 {
 
-    // Validation
+    // Clamp the discount so it always stays between 0 and 100%.
     if (discountRate < 0.0)
         discountRate = 0.0;
     if (discountRate > 1.0)

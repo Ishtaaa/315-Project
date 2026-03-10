@@ -1,25 +1,27 @@
 @echo off
 setlocal
 
+pushd "%~dp0"
+
 echo Compiling test_inventory...
 g++ -std=c++17 -Wall -Wextra -g ^
   test_inventory.cpp ^
   InventoryManager.cpp ^
   Electronics.cpp ^
   Food.cpp ^
+  Product.cpp ^
   Warehouse.cpp ^
-  WarehouseNetwork.cpp ^
-  Orders.cpp ^
+  Order.cpp ^
   -o test_inventory.exe
 
 if errorlevel 1 (
   echo Build failed.
+  popd
   endlocal
   exit /b 1
 )
 
 echo Build succeeded.
+popd
 endlocal
 exit /b 0
-
-//ai generated for compiling code in windows

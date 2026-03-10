@@ -1,30 +1,31 @@
-#include "Orders.h"
+#include "Order.h"
 #include <iostream>
 
-Orders::Orders(int ordID, int prodID, int quant)
+// Simple value object that represents a single order.
+Order::Order(int ordID, int prodID, int quant)
     : orderID(ordID), productID(prodID), quantityOrdered(quant), orderStatus("Pending") {}
 
-int Orders::getOrderID() const {
+int Order::getOrderID() const {
     return orderID;
 }
 
-std::string Orders::getOrderStatus() const {
+std::string Order::getOrderStatus() const {
     return orderStatus;
 }
 
-int Orders::getProductId() const {
+int Order::getProductId() const {
     return productID;
 }
 
-int Orders::getQuantityOrdered() const {
+int Order::getQuantityOrdered() const {
     return quantityOrdered;
 }
 
-void Orders::setOrderStatus(const std::string& newStatus) {
+void Order::setOrderStatus(const std::string& newStatus) {
     orderStatus = newStatus;
 }
 
-void Orders::displayOrder() const {
+void Order::displayOrder() const {
     std::cout << "Order: " << orderID
               << " | Product: " << productID
               << " | Quantity: " << quantityOrdered

@@ -6,19 +6,5 @@ Warehouse::Warehouse(std::string id, std::string name, std::string loc,
 
 }
 
-std::string Warehouse::getID() const{
-    return warehouseID;
-}
 
-std::string Warehouse::getLocation() const{
-    return location;
-}
-
-std::string Warehouse::getName() const{
-    return warehouseName;
-}
-
-WarehouseType Warehouse::getSpecialization() const{
-    return specialization;
-}
 

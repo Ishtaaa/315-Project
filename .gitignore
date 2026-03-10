@@ -12,6 +12,7 @@ vendor/
 .idea/
 *.swp
 *.swo
+.qodo
 *~
 .DS_Store
 *.sublime-project

@@ -2,47 +2,67 @@
 #define INVENTORY_MANAGER_H
 
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <vector>
 #include <thread>
 #include <map>
 #include "Product.h"
-#include "WarehouseNetwork.h"
+#include "Order.h"
 
 class InventoryManager
 {
 private:
-    std::shared_ptr<WarehouseNetwork> network;
-    mutable std::mutex managerMutex; // mutex implementation will be done in phase 2 for thread safety when accessing or modifying inventory
-    // void orderProcessingWorker(int threadID, int numOrders);
-    // int totalOrdersProcessed;
-    // int successfulOrders;
-    // int failedOrders;
-    // double totalRevenue;
+    std::map<int, std::shared_ptr<Product>> inventory;
+    std::vector<Order> orderHistory;
+
+    mutable std::mutex inventoryMutex;
+    mutable std::mutex orderHistoryMutex;
+    mutable std::mutex logMutex;
+    mutable std::mutex statsMutex;
+
+    int totalOrdersProcessed;
+    int successfulOrders;
+    int failedOrders;
+    double totalRevenue;
     int nextOrderID;
 
+    void orderProcessingWorker(int threadID, int numOrders);
+
+    void logMessage(const std::string &message) const;
+    void updateStatistics(bool success, double revenue);
+    Order createOrder(int productID, int quantity, std::string status);
+
 public:
-    explicit InventoryManager(std::vector<std::shared_ptr<Product>> products); // constructor -- explicit so that it does not automatically convert from vector to InventoryManager
+    explicit InventoryManager(std::vector<std::shared_ptr<Product>> products);
+
     void addProduct(std::shared_ptr<Product> product);
-    void removeProduct(int productID);                                                        // removes a product from inventory by its ID
-    void updateProduct(int productID, std::shared_ptr<Product> updatedProduct);               // updates a product's details in inventory by its ID
-    void restockProduct(int productID, int additionalQuantity);                               // increases the quantity of a product in inventory by its ID
-    std::vector<std::shared_ptr<Product>> getInventory() const;                               // const gives us read only access -- for viewing inventory from menu
-    std::vector<std::shared_ptr<Product>> searchByCategory(const std::string category) const; // uses product vector
-    // std::vector<std::shared_ptr<Product>> searchByWarehouse(const std::string warehouseID) const;
-    void processOrder(int productID, int quantity); // processes an order for a given product ID and quantity, ensuring thread safety when accessing shared resources
+    void removeProduct(int productID);
+    void updateProduct(int productID, std::shared_ptr<Product> updatedProduct);
+    void restockProduct(int productID, int additionalQuantity);
+
+    std::vector<std::shared_ptr<Product>> getInventory() const;
+    std::vector<std::shared_ptr<Product>> searchByCategory(const std::string &category) const;
+
+    std::vector<std::shared_ptr<Product>> getSortedByPrice() const;
+    std::vector<std::shared_ptr<Product>> getSortedByQuantity() const;
+    std::vector<std::shared_ptr<Product>> getSortedByName() const;
+
+    std::shared_ptr<Product> findProductByID(int productID) const;
+
+    void processOrder(int productID, int quantity);
+
+    void simulateConcurrentOrders(int numThreads, int ordersPerThread);
+
     void displayInventory() const;
-    void printMessage(const std::string message);
+    void displayOrderHistory() const;
+    void displayStatistics() const;
 
-    // int getTotalOrders() const;
-    // int getSuccessfulOrderCount() const;
-    // int getFailedOrderCount() const;
-    // double getSuccessRate() const;
-    // double getTotalRevenue() const;
+    int getTotalOrders() const;
+    int getSuccessfulOrderCount() const;
+    int getFailedOrderCount() const;
+    double getSuccessRate() const;
+    double getTotalRevenue() const;
     int getNumTotalProducts() const;
-
-    // void displayOrderHistory() const; // will be implemented in phase 2
-    // bool processOrder(Order order);
-    // void simulateOrders(int numOrders, int numThreads);
 };
 #endif

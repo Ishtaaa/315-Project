@@ -3,7 +3,7 @@
 
 #include <string>
 
-class Orders {
+class Order {
 private:
     int orderID;
     int productID;
@@ -11,7 +11,7 @@ private:
     std::string orderStatus;
 
 public:
-    Orders(int orderID, int productID, int quantity);
+    Order(int orderID, int productID, int quantity);
 
     int getOrderID() const;
     int getProductId() const;
