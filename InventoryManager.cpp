@@ -13,13 +13,14 @@ InventoryManager::InventoryManager(std::vector<std::shared_ptr<Product>> product
 {
     // Store each product by its ID so we can look it up later.
     for (const auto& product : products)
-        inventory[product->getProductID()] = product;
+        inventory[product->getProductID()] = product; // will be declared from warehouse network 
 }
 
 //  Private Helpers 
 
 // Send all log output through this function so that messages from different
 // threads do not get mixed together on the console.
+//uses RAII pattern to ensure the mutex is unlocked when the function returns
 void InventoryManager::logMessage(const std::string& message) const {
     std::lock_guard<std::mutex> lock(logMutex);
     std::cout << message << std::endl;
@@ -28,22 +29,22 @@ void InventoryManager::logMessage(const std::string& message) const {
 // Update shared statistics for a single order in a thread-safe way.
 void InventoryManager::updateStatistics(bool success, double revenue) {
     std::lock_guard<std::mutex> lock(statsMutex);
-    totalOrdersProcessed++;
+    totalOrdersProcessed++; // increments the total number of orders processed
     if (success) {
-        successfulOrders++;
+        successfulOrders++; ///increases stat if successful
         totalRevenue += revenue;
     } else {
-        failedOrders++;
+        failedOrders++; //increases stat if failed
     }
 }
 
 // Create a new order object, assign it the next ID, and add it to history.
 Order InventoryManager::createOrder(int productID, int quantity, std::string status) {
     std::lock_guard<std::mutex> lock(orderHistoryMutex);
-    Order order(nextOrderID++, productID, quantity);
-    order.setOrderStatus(status);
+    Order order(nextOrderID++, productID, quantity); // creates a new order
+    order.setOrderStatus(status); // sets the order status
     orderHistory.push_back(order);
-    return order;
+    return order; // returns the order
 }
 
 // Worker (runs each thread) 
@@ -53,11 +54,24 @@ void InventoryManager::orderProcessingWorker(int threadID, int numOrders) {
   
 }
 
-//  simulateConcurrentOrders 
+//  simulateConcurrentOrders  --required for phase 2
 
 // Start multiple worker threads to simulate many orders at once.
 void InventoryManager::simulateConcurrentOrders(int numThreads, int ordersPerThread) {
+    logMessage("Simulating " + std::to_string(numThreads) + " threads with " + std::to_string(ordersPerThread) + " orders per thread.");
     
+    //creates a vector of threads
+    std::vector<std::thread> threads;
+    // creates a worker for each thread
+    for (int i = 0; i < numThreads; ++i) {
+        //used emplace_back to create a new thread and add it to the vector 
+        threads.emplace_back(&InventoryManager::orderProcessingWorker, this, i, ordersPerThread);
+    }
+    // joins all the threads
+    for (auto& thread : threads) {
+        thread.join(); // waits for the thread to finish
+    }
+    logMessage("All threads completed."); // logs a message when all threads are completed
 }
 
 //  Inventory Operations 
@@ -90,10 +104,10 @@ void InventoryManager::processOrder(int productID, int quantity) {
     double revenue = 0.0;
 
     {
-        // Critical section: look up the product and update its quantity.
+        //  look up the product and update its quantity.
         std::lock_guard<std::mutex> lock(inventoryMutex);
         auto it = inventory.find(productID);
-        if (it == inventory.end()) {
+        if (it == inventory.end()) { // checks if the product is in the inventory
             logMessage("Order failed: Product ID " + std::to_string(productID) + " not found.");
             return;
         }
@@ -162,7 +176,7 @@ std::vector<std::shared_ptr<Product>> InventoryManager::getInventory() const {
 
 //  Sorting 
 
-// Helper: create a vector of product pointers from the map so we can call std::sort.
+// Helper- create a vector of product pointers from the map so we can call std::sort.
 static std::vector<std::shared_ptr<Product>>
 toVector(const std::map<int, std::shared_ptr<Product>>& m) {
     std::vector<std::shared_ptr<Product>> v;
