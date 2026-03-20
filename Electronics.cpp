@@ -2,6 +2,7 @@
 #include <sstream>
 #include <iomanip>
 
+// Electronics product. Adds warranty and manufacturer on top of base Product.
 Electronics::Electronics(int id, std::string name, double price, int qty,
                          std::string category, bool specialHandling,
                          int warranty, std::string manuf)
@@ -12,7 +13,7 @@ Electronics::Electronics(int id, std::string name, double price, int qty,
 
 double Electronics::calculateFinalPrice() const
 {
-    // 15% tax for electronics
+    // Apply 15% tax for electronics.
     return getPrice() * taxRate;
 }
 

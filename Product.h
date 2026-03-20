@@ -8,6 +8,8 @@
 #include <string>
 #include <iostream>
 
+// Base class for all products in the system. Derived classes provide
+// their own pricing rules and display information.
 class Product
 {
 protected: //  so derived classes can access if needed
@@ -23,7 +25,7 @@ public:
     Product(int id, std::string name, double price, int quantity,
             std::string category, bool specialHandling);
 
-    // Virtual destructor
+    // Virtual destructor so deleting through a Product* is safe.
     virtual ~Product() = default;
 
     // Pure virtual methods - must be overridden by derived classes
