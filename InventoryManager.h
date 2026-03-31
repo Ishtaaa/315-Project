@@ -27,7 +27,7 @@ private:
     double totalRevenue;
     int nextOrderID;
 
-    void orderProcessingWorker(int threadID, int numOrders);
+    void orderProcessingWorker(int threadID, int numOrders, int n);
 
     void logMessage(const std::string &message) const;
     void updateStatistics(bool success, double revenue);

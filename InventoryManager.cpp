@@ -4,6 +4,8 @@
 #include <iomanip>
 #include <algorithm>
 #include <random>
+#include <thread>
+#include <chrono>
 
 //  Constructor 
 // Start with some products and copy them into the internal map.
@@ -50,7 +52,55 @@ Order InventoryManager::createOrder(int productID, int quantity, std::string sta
 // Worker (runs each thread) 
 
 // Each worker thread randomly picks products and quantities to simulate incoming orders. The mutex makes the stock check and deduction atomic.
-void InventoryManager::orderProcessingWorker(int threadID, int numOrders) {
+void InventoryManager::orderProcessingWorker(int threadID, int numOrders, int n) {
+    std::random_device rd;  //random device 
+    std::mt19937 gen(rd()); //random number generator
+    std::uniform_int_distribution<int> qtyDist(1, n); //generate random ints between 1 and 5 inclusive for quantity of products ordered
+
+    for (int i=0; i<numOrders; i++){
+        int productID;
+        int quantity;
+
+        {
+            std::lock_guard<std::mutex> lock(inventoryMutex);
+            if (inventory.empty()){
+                return; //exit if inventory is empty 
+            }
+            std::uniform_int_distribution<int> indexDist(0, inventory.size() - 1); //generates random ints between 0 and inventorySize-1 
+
+
+            auto it = inventory.begin() ; // iterate at begining of inventory 
+            std::advance(it, indexDist(gen)); //move iterator by random index 
+            productID = it->first; //set productID to  key of selected product
+        }
+        
+        quantity = qtyDist(gen);
+
+        logMessage("Thread "+std::to_string(threadID)+" ordering product "+ std::to_string(productID) + " of quantity " +std::to_string(quantity));
+
+        //process
+        {
+            std::lock_guard<std::mutex> lock(inventoryMutex);
+            auto it = inventory.find(productID); 
+            
+            if ((it!=inventory.end()) && (it->second->getQuantity() >= quantity)){
+
+                it->second->reduceQuantity(quantity); 
+                double orderRevenue = it->second->calculateFinalPrice() * quantity;
+                updateStatistics(true, orderRevenue );
+
+            }
+            else{
+    
+                logMessage("Insufficient stock for product "+ std::to_string(productID)); //case of not enough stock 
+                updateStatistics(false, 0.0);
+            }
+
+        }
+        processOrder(productID, quantity);
+
+        //std::this_thread::sleep_for(std::chrono::milliseconds(100)); //small delay for real world ???
+    }
   
 }
 
@@ -108,6 +158,7 @@ void InventoryManager::processOrder(int productID, int quantity) {
         std::lock_guard<std::mutex> lock(inventoryMutex);
         auto it = inventory.find(productID);
         if (it == inventory.end()) { // checks if the product is in the inventory
+
             logMessage("Order failed: Product ID " + std::to_string(productID) + " not found.");
             return;
         }
