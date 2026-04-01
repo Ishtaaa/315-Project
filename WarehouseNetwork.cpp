@@ -172,17 +172,17 @@ void WarehouseNetwork::displayNetworkStatus() const
     for(const auto& warehouse : warehouses)
     {
         totalProducts += warehouse->getTotalProducts();
-        totalSystemValue += warehouse->getTotalSystemValue();
-        totalSystemRevenue += warehouse->getTotalSystemRevenue();
+        totalValue += warehouse->getTotalValue();
+        totalRevenue += warehouse->getTotalRevenue();
     }
 
     //output on terminal for now, will be on GUI for final phase
     std::cout << "Warehouse Network Status: " << std::endl;
 
-    std::cout << "Total Warehouses: " << totalWarehouses() << std::endl;
-    std::cout << "Total Products: " << totalProducts() << std::endl;
-    std::cout << "Total System Value: " << totalSystemValue() << std::endl;
-    std::cout << "Total Revenue: " << totalSystemRevenue() << std::endl;
+    std::cout << "Total Warehouses: " << getTotalWarehouses() << std::endl;
+    std::cout << "Total Products: " << getTotalProducts() << std::endl;
+    std::cout << "Total System Value: " << totalValue << std::endl;
+    std::cout << "Total Revenue: " << totalRevenue << std::endl;
 }
 
 //each warehouse must display its inventory
