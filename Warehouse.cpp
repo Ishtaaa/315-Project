@@ -171,7 +171,7 @@ bool Warehouse::processOrder(int productID,int quantity)
 }
 
 //returns total amount of products currently stocked
-int Warehouse::getTotalProducts() const
+int Warehouse::getTotalProducts() 
 {
 
     std::lock_guard<std::mutex> lock(inventoryMutex);
@@ -244,7 +244,7 @@ double Warehouse::getTotalValue() const
     
 //display done on console for now
 //will change to gui if implemented later
-void Warehouse::displayInventory() const
+void Warehouse::displayInventory() 
 {
 
     //lock
@@ -264,7 +264,7 @@ void Warehouse::displayInventory() const
 }
 
 //displays the details for relevant warehouse
-void Warehouse::displayWarehouseInfo() const
+void Warehouse::displayWarehouseInfo() 
 {
     //display warehouse attributes
     std::cout << "Warehouse ID: " << warehouseID << std::endl;

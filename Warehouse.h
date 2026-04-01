@@ -68,6 +68,7 @@ class Warehouse {
     std::string getName() const { return warehouseName; }
     std::string getLocation() const { return location; }
     WarehouseType getSpecialization() const { return specialization; }
+    
     int getTotalProducts();
 
     std::string getWarehouseInfo() const;
@@ -83,8 +84,8 @@ class Warehouse {
 
     //display
     
-    void displayInventory() const;
-    void displayWarehouseInfo() const;
+    void displayInventory() ;
+    void displayWarehouseInfo() ;
 
 };
 #endif
