@@ -58,10 +58,10 @@ Warehouse* WarehouseNetwork::findWarehouseWithProduct(int productID) const {
 
 //returns vector with all products in stock
 std::vector<std::shared_ptr<Product>> WarehouseNetwork::getAllProducts() const {
-    std :: lock_guard <std::mutex> lock (networkMutex);
+    std::lock_guard<std::mutex> lock(networkMutex);
 
     //create vector to return
-    std:: vector<std::shared_ptr<Product>> products;
+    std::vector<std::shared_ptr<Product>> products;
 
     for (const auto& warehouse : warehouses){
         auto warehouseProducts = warehouse->listAllProducts();
@@ -179,8 +179,8 @@ void WarehouseNetwork::displayNetworkStatus() const
     //output on terminal for now, will be on GUI for final phase
     std::cout << "Warehouse Network Status: " << std::endl;
 
-    std::cout << "Total Warehouses: " << getTotalWarehouses() << std::endl;
-    std::cout << "Total Products: " << getTotalProducts() << std::endl;
+    std::cout << "Total Warehouses: " << warehouses.size() << std::endl;
+    std::cout << "Total Products: " << totalProducts << std::endl;
     std::cout << "Total System Value: " << totalValue << std::endl;
     std::cout << "Total Revenue: " << totalRevenue << std::endl;
 }

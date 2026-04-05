@@ -1,17 +1,16 @@
-#include "InventoryManager.h"
 #include <iostream>
 #include <sstream>
 #include <iomanip>
 #include <algorithm>
 #include <random>
-#include <thread>
-#include <chrono>
+#include "InventoryManager.h"
 
 //  Constructor 
 // Start with some products and copy them into the internal map.
 InventoryManager::InventoryManager(std::vector<std::shared_ptr<Product>> products)
-    : nextOrderID(1), totalOrdersProcessed(0),
-      successfulOrders(0), failedOrders(0), totalRevenue(0.0)
+    : totalOrdersProcessed(0),
+      successfulOrders(0), failedOrders(0), totalRevenue(0.0),
+      nextOrderID(1)
 {
     // Store each product by its ID so we can look it up later.
     for (const auto& product : products)
@@ -63,7 +62,7 @@ void InventoryManager::orderProcessingWorker(int threadID, int numOrders, int n)
         int quantity;
 
         {
-            std::lock_guard<std::mutex> lock(inventoryMutex);
+            std::lock_guard<std::mutex> lock(inventoryMutex); //lock inventory mutex to ensure thread safety when accessing inventory
             if (inventory.empty()){
                 return; //exit if inventory is empty 
             }
@@ -99,8 +98,7 @@ void InventoryManager::simulateConcurrentOrders(int numThreads, int ordersPerThr
     // creates a worker for each thread
     for (int i = 0; i < numThreads; ++i) {
         //used emplace_back to create a new thread and add it to the vector 
-        // simple default for quantity upper-bound 'n' is 5
-        threads.emplace_back(&InventoryManager::orderProcessingWorker, this, i, ordersPerThread, 5);
+        threads.emplace_back(&InventoryManager::orderProcessingWorker, this, i, ordersPerThread);
     }
     // joins all the threads
     for (auto& thread : threads) {
@@ -113,10 +111,6 @@ void InventoryManager::simulateConcurrentOrders(int numThreads, int ordersPerThr
 
 void InventoryManager::addProduct(std::shared_ptr<Product> product) {
     std::lock_guard<std::mutex> lock(inventoryMutex);
-    if (!product) {
-        logMessage("addProduct: skipped null product");
-        return;
-    }
     inventory[product->getProductID()] = product;
 }
 
@@ -132,59 +126,85 @@ void InventoryManager::removeProduct(int productID) {
 
 void InventoryManager::updateProduct(int productID, std::shared_ptr<Product> updatedProduct) {
     std::lock_guard<std::mutex> lock(inventoryMutex);
-    if (!updatedProduct) {
-        logMessage("updateProduct: skipped null updatedProduct");
-        return;
-    }
-    inventory[productID] = updatedProduct;
+    inventory[productID] = updatedProduct; //update product in inventory
 }
 
 void InventoryManager::restockProduct(int productID, int additionalQuantity) {
-    std::lock_guard<std::mutex> lock(inventoryMutex);
-    if (additionalQuantity <= 0) {
-        logMessage("restockProduct: additionalQuantity must be > 0");
+    if (additionalQuantity <= 0)
         return;
-    }
+    std::lock_guard<std::mutex> lock(inventoryMutex);
     auto it = inventory.find(productID);
     if (it != inventory.end())
         it->second->setQuantity(it->second->getQuantity() + additionalQuantity);
     else
-        logMessage("restockProduct: product " + std::to_string(productID) + " not found");
+        logMessage("restockProduct: product " + std::to_string(productID) + " not found"); //log message if product not found
 }
 
-// Process a single order from outside the worker threads API.
-void InventoryManager::processOrder(int productID, int quantity) {
-    bool success   = false;
-    double revenue = 0.0;
+void InventoryManager::orderProcessingWorker(int threadID, int numOrders, int n) {
+    std::random_device rd; // random device
+    std::mt19937 gen(rd()); // random number generator
+    std::uniform_int_distribution<int> qtyDist(1, n); //generate random ints between 1 and 5 inclusive for quantity of products ordered
 
-    {
-        //  look up the product and update its quantity.
-        std::lock_guard<std::mutex> lock(inventoryMutex);
-        auto it = inventory.find(productID);
-        if (it == inventory.end()) { // checks if the product is in the inventory
+    for (int i = 0; i < numOrders; i++) {
+        int productID;
+        int quantity;
+        int inventorySize;
 
-            logMessage("Order failed: Product ID " + std::to_string(productID) + " not found.");
-            return;
+        // --- critical section: read inventory size and pick a random product ID ---
+        {
+            std::lock_guard<std::mutex> lock(inventoryMutex);
+
+            if (inventory.empty()) {
+                logMessage("Thread " + std::to_string(threadID) +
+                           ": inventory is empty, stopping.");
+                break; // stop this thread's work — nothing left to order 
+            }
+
+            // capture size under the lock; cast to int to avoid narrowing
+            inventorySize = static_cast<int>(inventory.size()); //get size of inventory
+
+            // construct distribution from captured size, then advance iterator
+            std::uniform_int_distribution<int> indexDist(0, inventorySize - 1); //generate random ints between 0 and inventorySize-1 
+            auto it = inventory.begin(); //iterate at begining of inventory 
+            std::advance(it, indexDist(gen)); //move iterator by random index 
+            productID = it->first; //set productID to  key of selected product
         }
-        if (quantity <= 0) {
-            logMessage("Order failed: Quantity must be greater than zero.");
-            return;
-        }
-        int currentQty = it->second->getQuantity();
-        if (currentQty < quantity) {
-            logMessage("Order failed: Not enough stock for Product ID " + std::to_string(productID));
-            createOrder(productID, quantity, "FAILED");
-            updateStatistics(false, 0.0);
-            return;
-        }
-        it->second->setQuantity(currentQty - quantity);
-        revenue = it->second->calculateFinalPrice() * quantity;
-        success = true;
+        // --- end critical section ---
+
+        // quantity selection does not depend on shared state — no lock needed
+        quantity = qtyDist(gen);
+
+        logMessage("Thread " + std::to_string(threadID) +
+                   " ordering product " + std::to_string(productID) +
+                   " qty " + std::to_string(quantity));
+
+        // delegate to processOrder — it acquires inventoryMutex itself,
+        // so we must NOT hold it here (would deadlock)
+        processOrder(productID, quantity);
     }
-
-    logMessage("Order processed successfully for Product ID " + std::to_string(productID));
-    createOrder(productID, quantity, "SUCCESS");
-    updateStatistics(success, revenue);
+}
+    switch (outcome) {
+    case Outcome::FailNotFound: //if product not found, log message and create order with FAILED status
+        logMessage("Order failed: Product ID " + std::to_string(productID) + " not found.");
+        createOrder(productID, quantity, "FAILED");
+        updateStatistics(false, 0.0);
+        return;
+    case Outcome::FailBadQty: //if quantity is less than 1, log message and create order with FAILED status
+        logMessage("Order failed: Quantity must be greater than zero.");
+        createOrder(productID, quantity, "FAILED");
+        updateStatistics(false, 0.0);
+        return;
+    case Outcome::FailStock: //if quantity is greater than stock, log message and create order with FAILED status
+        logMessage("Order failed: Not enough stock for Product ID " + std::to_string(productID));
+        createOrder(productID, quantity, "FAILED");
+        updateStatistics(false, 0.0);
+        return;
+    case Outcome::Success: //if quantity is less than stock, log message and create order with SUCCESS status
+        logMessage("Order processed successfully for Product ID " + std::to_string(productID));
+        createOrder(productID, quantity, "SUCCESS");
+        updateStatistics(true, revenue); //update statistics with success and revenue
+        return;
+    }
 }
 
 //  Search & Query 
@@ -211,7 +231,6 @@ std::shared_ptr<Product> InventoryManager::findProductByID(int productID) const 
 
     return (it != all.end()) ? *it : nullptr;
 }
-
 
 std::vector<std::shared_ptr<Product>> InventoryManager::searchByCategory(const std::string& category) const {
     std::lock_guard<std::mutex> lock(inventoryMutex);
@@ -241,7 +260,7 @@ toVector(const std::map<int, std::shared_ptr<Product>>& m) {
     return v;
 }
 
-// Function objects, structs used as comparators for std::sort. They keep the sort criteria in one place and make the call sites easier to read. 
+// structs used as comparators for std::sort. They keep the sort criteria in one place and make the call sites easier to read. 
 struct CompareByPrice {
     bool operator()(const std::shared_ptr<Product>& a,
                     const std::shared_ptr<Product>& b) const {
@@ -306,18 +325,31 @@ void InventoryManager::displayOrderHistory() const {
 
 // Show a summary of how the system has been performing so far.
 void InventoryManager::displayStatistics() const {
-    std::lock_guard<std::mutex> lock(statsMutex);
-    std::ostringstream oss;
+    std::ostringstream oss; //create string stream to format output
     oss << std::fixed << std::setprecision(2);
-    double rate = (totalOrdersProcessed > 0)
-                  ? (static_cast<double>(successfulOrders) / totalOrdersProcessed * 100.0)
-                  : 0.0;
+    double rate = 0.0;
+    int invSize = 0;
+    int totOrd = 0;
+    int succ = 0;
+    int fail = 0;
+    double rev = 0.0;
+    {
+        std::scoped_lock lock(statsMutex, inventoryMutex);
+        invSize = static_cast<int>(inventory.size());
+        totOrd = totalOrdersProcessed;
+        succ = successfulOrders;
+        fail = failedOrders;
+        rev = totalRevenue;
+        rate = (totalOrdersProcessed > 0)
+                   ? (static_cast<double>(successfulOrders) / totalOrdersProcessed * 100.0)
+                   : 0.0;
+    }
     oss << "\n===== Statistics: ====\n"
-        << "Total Products       : " << inventory.size()     << "\n"
-        << "Total Orders         : " << totalOrdersProcessed << "\n"
-        << "Successful Orders    : " << successfulOrders      << "\n"
-        << "Failed Orders        : " << failedOrders          << "\n"
-        << "Total Revenue        : $" << totalRevenue         << "\n"
+        << "Total Products       : " << invSize     << "\n"
+        << "Total Orders         : " << totOrd << "\n"
+        << "Successful Orders    : " << succ      << "\n"
+        << "Failed Orders        : " << fail          << "\n"
+        << "Total Revenue        : $" << rev         << "\n"
         << "Order Success Rate   : " << rate << "%\n"
         << "======================";
     logMessage(oss.str());

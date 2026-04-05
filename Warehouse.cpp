@@ -51,7 +51,7 @@ bool Warehouse::canStoreProduct(std::shared_ptr<Product> product) const
 bool Warehouse::isFull()
 {
     std::lock_guard<std::mutex> lock(inventoryMutex);
-    return inventory.size()>=maxCapacity;
+    return inventory.size() >= static_cast<size_t>(maxCapacity);
 
 }
 
@@ -72,7 +72,7 @@ bool Warehouse::addProduct(std::shared_ptr<Product> product)
 
     std::lock_guard<std::mutex> lock(inventoryMutex);
 
-    if (inventory.size() >= maxCapacity) //checks if inventory if full/can hold more items
+    if (inventory.size() >= static_cast<size_t>(maxCapacity)) //checks if inventory if full/can hold more items
         return false;
 
     if (!canStoreProduct(product)) //check for type of warehouse
@@ -170,12 +170,15 @@ bool Warehouse::processOrder(int productID,int quantity)
  return true;
 }
 
-//returns total amount of products currently stocked
+//returns total units of product currently stocked (sum of quantities)
 int Warehouse::getTotalProducts() 
 {
 
     std::lock_guard<std::mutex> lock(inventoryMutex);
-    return inventory.size();
+    int sum = 0;
+    for (const auto& pair : inventory)
+        sum += pair.second->getQuantity();
+    return sum;
 
 }
 
