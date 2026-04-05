@@ -51,11 +51,12 @@ Order InventoryManager::createOrder(int productID, int quantity, std::string sta
 
 // Worker (runs each thread) 
 
-// Each worker thread randomly picks products and quantities to simulate incoming orders. The mutex makes the stock check and deduction atomic.
+// Each worker thread randomly picks products and quantities to simulate incoming orders.
+// Plan: keep logic readable; let processOrder do the locking/validation to avoid double-deduct.
 void InventoryManager::orderProcessingWorker(int threadID, int numOrders, int n) {
-    std::random_device rd;  //random device 
-    std::mt19937 gen(rd()); //random number generator
-    std::uniform_int_distribution<int> qtyDist(1, n); //generate random ints between 1 and 5 inclusive for quantity of products ordered
+    std::random_device rd;  // random device
+    std::mt19937 gen(rd()); // random number generator
+    std::uniform_int_distribution<int> qtyDist(1, n); // quantity range [1..n]
 
     for (int i=0; i<numOrders; i++){
         int productID;
@@ -76,27 +77,10 @@ void InventoryManager::orderProcessingWorker(int threadID, int numOrders, int n)
         
         quantity = qtyDist(gen);
 
-        logMessage("Thread "+std::to_string(threadID)+" ordering product "+ std::to_string(productID) + " of quantity " +std::to_string(quantity));
+        logMessage("Thread " + std::to_string(threadID) + " ordering product " +
+                   std::to_string(productID) + " of quantity " + std::to_string(quantity));
 
-        //process
-        {
-            std::lock_guard<std::mutex> lock(inventoryMutex);
-            auto it = inventory.find(productID); 
-            
-            if ((it!=inventory.end()) && (it->second->getQuantity() >= quantity)){
-
-                it->second->reduceQuantity(quantity); 
-                double orderRevenue = it->second->calculateFinalPrice() * quantity;
-                updateStatistics(true, orderRevenue );
-
-            }
-            else{
-    
-                logMessage("Insufficient stock for product "+ std::to_string(productID)); //case of not enough stock 
-                updateStatistics(false, 0.0);
-            }
-
-        }
+        // Delegate processing to the single-thread-safe path (prevents double stock updates).
         processOrder(productID, quantity);
 
         //std::this_thread::sleep_for(std::chrono::milliseconds(100)); //small delay for real world ???
@@ -115,7 +99,8 @@ void InventoryManager::simulateConcurrentOrders(int numThreads, int ordersPerThr
     // creates a worker for each thread
     for (int i = 0; i < numThreads; ++i) {
         //used emplace_back to create a new thread and add it to the vector 
-        threads.emplace_back(&InventoryManager::orderProcessingWorker, this, i, ordersPerThread);
+        // simple default for quantity upper-bound 'n' is 5
+        threads.emplace_back(&InventoryManager::orderProcessingWorker, this, i, ordersPerThread, 5);
     }
     // joins all the threads
     for (auto& thread : threads) {
@@ -128,24 +113,43 @@ void InventoryManager::simulateConcurrentOrders(int numThreads, int ordersPerThr
 
 void InventoryManager::addProduct(std::shared_ptr<Product> product) {
     std::lock_guard<std::mutex> lock(inventoryMutex);
+    if (!product) {
+        logMessage("addProduct: skipped null product");
+        return;
+    }
     inventory[product->getProductID()] = product;
 }
 
 void InventoryManager::removeProduct(int productID) {
     std::lock_guard<std::mutex> lock(inventoryMutex);
-    inventory.erase(productID);
+    auto it = inventory.find(productID);
+    if (it == inventory.end()) {
+        logMessage("removeProduct: product " + std::to_string(productID) + " not found");
+        return;
+    }
+    inventory.erase(it);
 }
 
 void InventoryManager::updateProduct(int productID, std::shared_ptr<Product> updatedProduct) {
     std::lock_guard<std::mutex> lock(inventoryMutex);
+    if (!updatedProduct) {
+        logMessage("updateProduct: skipped null updatedProduct");
+        return;
+    }
     inventory[productID] = updatedProduct;
 }
 
 void InventoryManager::restockProduct(int productID, int additionalQuantity) {
     std::lock_guard<std::mutex> lock(inventoryMutex);
+    if (additionalQuantity <= 0) {
+        logMessage("restockProduct: additionalQuantity must be > 0");
+        return;
+    }
     auto it = inventory.find(productID);
     if (it != inventory.end())
         it->second->setQuantity(it->second->getQuantity() + additionalQuantity);
+    else
+        logMessage("restockProduct: product " + std::to_string(productID) + " not found");
 }
 
 // Process a single order from outside the worker threads API.
@@ -207,6 +211,7 @@ std::shared_ptr<Product> InventoryManager::findProductByID(int productID) const 
 
     return (it != all.end()) ? *it : nullptr;
 }
+
 
 std::vector<std::shared_ptr<Product>> InventoryManager::searchByCategory(const std::string& category) const {
     std::lock_guard<std::mutex> lock(inventoryMutex);
