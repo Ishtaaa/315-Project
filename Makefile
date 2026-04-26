@@ -65,9 +65,9 @@ LIBS_LINUX = -lSDL2 -lGL -ldl
 
 CXX_MINGW = x86_64-w64-mingw32-g++
 CXXFLAGS_MINGW = -std=$(CXX_STANDARD) -Wall -Wextra -O2 $(INCLUDES) \
-	-I/usr/x86_64-w64-mingw32/include/SDL2
-LDFLAGS_MINGW = -pthread -L/usr/x86_64-w64-mingw32/lib
-LIBS_MINGW = -lmingw32 -lSDL2main -lSDL2 -lopengl32 -lgdi32 -luser32 -lkernel32
+	-Ithird_party/SDL2/include/SDL2
+LDFLAGS_MINGW = -pthread -Lthird_party/SDL2/lib
+LIBS_MINGW = -lmingw32 -lSDL2main -lSDL2 -lopengl32 -lgdi32 -luser32 -lkernel32 -lstdc++
 
 # ==============================================================================
 # Phony targets (don't correspond to files)

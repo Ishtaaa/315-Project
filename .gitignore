@@ -22,10 +22,15 @@ vendor/
 dist/
 build/
 *.o
-*.a
 *.so
 *.exe
+
+# Ignore .a and .dll globally...
+*.a
 *.dll
+# ...except the bundled SDL2 dev files and the runtime DLL at the project root
+!third_party/SDL2/lib/*.a
+!SDL2.dll
 
 # Logs
 *.log

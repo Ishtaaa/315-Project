@@ -1,4 +1,5 @@
 #include "Product.h"
+#include <iostream>
 
 // Constructor: take all the common fields that every product has.
 Product::Product(int id, std::string name, double price, int quantity,
