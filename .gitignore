@@ -1,0 +1,61 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+venv/
+env/
+.venv/
+vendor/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+.qodo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# Build artifacts
+dist/
+build/
+*.o
+*.a
+*.so
+*.exe
+*.dll
+
+# Logs
+*.log
+logs/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+
+# Package manager locks (optional)
+# package-lock.json
+# yarn.lock
+
+# IDEs cache
+.cache/
+.pytest_cache/
+.coverage
+
+# Compiled files
+*.class
+*.jar
+
+

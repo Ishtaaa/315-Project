@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_project_file>
+	<FileVersion major="1" minor="6" />
+	<Project>
+		<Option title="Phase2_COMP315_CB" />
+		<Option pch_mode="2" />
+		<Option compiler="gcc" />
+		<Build>
+			<Target title="Debug">
+				<Option output="bin/Debug/Phase2_COMP315_CB" prefix_auto="1" extension_auto="1" />
+				<Option object_output="obj/Debug/" />
+				<Option type="1" />
+				<Option compiler="gcc" />
+				<Compiler>
+					<Add option="-g" />
+					<Add option="-std=c++17" />
+					<Add option="-pthread" />
+					<Add directory="third_party/imgui" />
+					<Add directory="third_party/imgui/backends" />
+					<Add directory="/usr/include/SDL2" />
+				</Compiler>
+				<Linker>
+					<Add option="-pthread" />
+					<Add library="SDL2" />
+					<Add library="GL" />
+					<Add library="dl" />
+				</Linker>
+			</Target>
+			<Target title="Release">
+				<Option output="bin/Release/Phase2_COMP315_CB" prefix_auto="1" extension_auto="1" />
+				<Option object_output="obj/Release/" />
+				<Option type="1" />
+				<Option compiler="gcc" />
+				<Compiler>
+					<Add option="-O2" />
+					<Add option="-std=c++17" />
+					<Add option="-pthread" />
+					<Add directory="third_party/imgui" />
+					<Add directory="third_party/imgui/backends" />
+					<Add directory="/usr/include/SDL2" />
+				</Compiler>
+				<Linker>
+					<Add option="-s" />
+					<Add option="-pthread" />
+					<Add library="SDL2" />
+					<Add library="GL" />
+					<Add library="dl" />
+				</Linker>
+			</Target>
+		</Build>
+		<Compiler>
+			<Add option="-Wall" />
+			<Add option="-std=c++17" />
+			<Add option="-pthread" />
+			<Add directory="third_party/imgui" />
+			<Add directory="third_party/imgui/backends" />
+			<Add directory="/usr/include/SDL2" />
+		</Compiler>
+		<Unit filename=".gitignore" />
+		<Unit filename="Electronics.cpp" />
+		<Unit filename="Electronics.h" />
+		<Unit filename="Food.cpp" />
+		<Unit filename="Food.h" />
+		<Unit filename="InventoryManager.cpp" />
+		<Unit filename="InventoryManager.h" />
+		<Unit filename="main.cpp" />
+		<Unit filename="Order.cpp" />
+		<Unit filename="Order.h" />
+		<Unit filename="Product.cpp" />
+		<Unit filename="Product.h" />
+		<Unit filename="Warehouse.cpp" />
+		<Unit filename="Warehouse.h" />
+		<Unit filename="WarehouseNetwork.cpp" />
+		<Unit filename="WarehouseNetwork.h" />
+		<Unit filename="tests/build/TestRunner.exe">
+			<Option compile="0" link="0" />
+		</Unit>
+		<Unit filename="tests/test_phase2.cpp">
+			<Option compile="0" link="0" />
+		</Unit>
+		<Unit filename="third_party/imgui/backends/imgui_impl_opengl3.cpp" />
+		<Unit filename="third_party/imgui/backends/imgui_impl_sdl2.cpp" />
+		<Unit filename="third_party/imgui/imgui.cpp" />
+		<Unit filename="third_party/imgui/imgui_demo.cpp" />
+		<Unit filename="third_party/imgui/imgui_draw.cpp" />
+		<Unit filename="third_party/imgui/imgui_tables.cpp" />
+		<Unit filename="third_party/imgui/imgui_widgets.cpp" />
+		<Extensions>
+			<lib_finder disable_auto="1" />
+		</Extensions>
+	</Project>
+</CodeBlocks_project_file>
