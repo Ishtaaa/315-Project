@@ -1,4 +1,5 @@
 #include "Product.h"
+#include <iostream>
 
 // Constructor: take all the common fields that every product has.
 Product::Product(int id, std::string name, double price, int quantity,
@@ -66,5 +67,14 @@ void Product::reduceQuantity(int amount)
     {
         std::cout << "Cannot reduce quantity by " << amount
                   << ". Current: " << quantity << std::endl;
+    }
+}
+
+// increases by amount (used by cross-warehouse transfers)
+void Product::increaseQuantity(int amount)
+{
+    if (amount > 0)
+    {
+        quantity += amount;
     }
 }

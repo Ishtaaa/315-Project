@@ -63,6 +63,11 @@ class Warehouse {
     //order processing
     bool processOrder(int productID,int quantity);
 
+    // Atomically transfer quantity units of productID to dest.
+    // Uses std::scoped_lock to acquire both warehouse mutexes simultaneously,
+    // preventing deadlock even when two threads transfer in opposite directions.
+    bool transferStock(int productID, Warehouse* dest, int quantity);
+
     // getters for warehouse info
     std::string getID() const { return warehouseID; }
     std::string getName() const { return warehouseName; }

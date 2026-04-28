@@ -44,6 +44,7 @@ public:
     void setPrice(double newPrice);
     void setQuantity(int newQuantity);
     void reduceQuantity(int amount);
+    void increaseQuantity(int amount);
 };
 
 #endif 

@@ -568,9 +568,9 @@ void populateSampleNetwork(WarehouseNetwork& net) {
 // -- Style ---------------------------------------------------------------------
 void setupStyle() {
     ImGuiStyle& s = ImGui::GetStyle();
-    s.WindowPadding    = {12,10}; s.FramePadding     = { 8, 5};
-    s.CellPadding      = { 7, 5}; s.ItemSpacing      = { 7, 6};
-    s.ItemInnerSpacing = { 5, 4}; s.IndentSpacing    = 16;
+    s.WindowPadding    = {13,11}; s.FramePadding     = { 9, 6};
+    s.CellPadding      = { 8, 6}; s.ItemSpacing      = { 8, 7};
+    s.ItemInnerSpacing = { 6, 5}; s.IndentSpacing    = 18;
     s.ScrollbarSize    = 12;      s.GrabMinSize      = 10;
     s.WindowRounding   =  6;      s.FrameRounding    =  4;
     s.PopupRounding    =  5;      s.ScrollbarRounding=  5;
@@ -1216,7 +1216,13 @@ void drawNetOps(App& app, WarehouseNetwork& net) {
         if (!readIntField(o.nqPid, id, app, "findProduct", "Product ID", 1)) {}
         else {
             auto p = net.findProduct(id);
-            if (p) app.addLog("Network Found: " + prodLine(p.get()), kNTCol);
+            if (p) {
+                Warehouse* wh = net.findWarehouseWithProduct(id);
+                std::string loc = wh
+                    ? (" | in " + wh->getName() + " [" + wh->getID() + "] " + wh->getLocation())
+                    : std::string();
+                app.addLog("Network Found: " + prodLine(p.get()) + loc, kNTCol);
+            }
             else   app.addLog("Not Found: Product ID " + std::to_string(id) +
                               " does not exist in any warehouse.", kErrCol);
         }
@@ -1635,7 +1641,7 @@ int main(int, char**) {
         for (int i = 0; fp[i] && !ok; ++i)
             if (SDL_RWops* f = SDL_RWFromFile(fp[i],"r")) {
                 SDL_RWclose(f);
-                io.Fonts->AddFontFromFileTTF(fp[i], 15.f);
+                io.Fonts->AddFontFromFileTTF(fp[i], 17.f);
                 ok = true;
             }
         if (!ok) io.Fonts->AddFontDefault();

@@ -1,4 +1,5 @@
 #include "Warehouse.h"
+#include <iostream>
 
 //constructor
 Warehouse::Warehouse(std::string id, std::string name, std::string loc,
