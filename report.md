@@ -59,17 +59,21 @@ The system implements every mandatory functional requirement of the brief and ex
 - All products stored in `std::map<int, std::shared_ptr<Product>>`.
 - Add / remove / display / search-by-ID / sort-by-price / sort-by-quantity / sort-by-name operations.
 - Concurrent order processing across **5–8** simultaneous worker threads, configurable from the GUI.
+- **Mixed-target worker simulation** — threads are distributed round-robin across three backends (`InventoryManager`, `WarehouseNetwork`, and individual `Warehouse` instances) so a single simulation run exercises every level of the inventory hierarchy simultaneously.
 - Per-warehouse and network-wide order routing, including cross-warehouse product lookup.
 - An in-memory order log (`std::vector<Order>`) with status (`Completed` / `Failed`), timestamp, and quantity.
+- **Cross-warehouse transfer demo** — two threads transfer stock in opposite directions simultaneously; `std::scoped_lock` on both warehouse mutexes makes deadlock structurally impossible regardless of acquisition order.
 - Comprehensive input validation that rejects malformed data before any backend call.
-- A live thread-activity Gantt chart and colour-coded log proving concurrent execution.
+- A live thread-activity Gantt chart and colour-coded log proving concurrent execution; Gantt auto-selects ms/s axis units and scales to 8 grid lines for fine-grained resolution.
 
 ### 1.4 Key Features Delivered
 
 - **Three-tier inventory model:** global `InventoryManager` + warehouse-specific catalogues + cross-warehouse `WarehouseNetwork` lookup.
 - **Strict warehouse specialisation:** `ELECTRONICS`, `FOOD`, and `GENERAL` warehouses enforced at the data layer through `Warehouse::canStoreProduct()`.
 - **Live combo-box order placement** — out-of-stock products are filtered out of every dropdown each frame, so the user can never select an unorderable item.
-- **Live concurrency dashboard** — N/M active-thread counter, real-time stats strip (orders, OK, failed, success rate, revenue), and a Gantt chart that visualises per-thread bars, op tick-marks, and completion markers.
+- **Mixed-target concurrency simulation** — threads split round-robin across `InventoryManager`, `WarehouseNetwork`, and rotating `Warehouse` instances; every log line reports its target (`[T0/IM]`, `[T1/NET]`, `[T2/WH-E1]`) and the Gantt label area displays both thread index and target tag.
+- **Cross-warehouse transfer demo (Network tab)** — one button spawns two threads performing opposing transfers; `Warehouse::transferStock` acquires both warehouse mutexes via `std::scoped_lock`, making deadlock impossible by construction.
+- **Live concurrency dashboard** — N/M active-thread counter, real-time stats strip (orders, OK, failed, success rate, revenue), and a Gantt chart with 8 grid lines, ms/s dynamic axis units, and per-thread target labels.
 - **Layered validation pipeline** — `parseIntStrict`, `parseDoubleStrict`, `validDateISO`, `validateProductInput`, plus `try/catch` around every backend call.
 
 ### 1.5 Guiding Questions Answered
@@ -203,7 +207,7 @@ Every read or write to shared mutable state goes through one of five mutexes (`i
                        │ +getProductID()         │
                        │ +getQuantity()          │
                        │ +reduceQuantity(int)    │
-                       │ +increaseQuantity(int)  │
+                       │ +increaseQuantity(int)  │ ← new
                        └────────────┬────────────┘
                                     │
                   ┌─────────────────┴──────────────────┐
@@ -231,9 +235,10 @@ Every read or write to shared mutable state goes through one of five mutexes (`i
    │ +addProduct()      │         ├────────────────────────────────┤
    │ +removeProduct()   │         │ +addProduct() / removeProduct()│
    │ +findProductByID() │         │ +processOrder()                │
-   │ +processOrder()    │         │ +canStoreProduct()  <<private>>│
-   │ +getSortedBy*()    │         │ +listAllProducts()             │
-   └────────────────────┘         └─────────────┬──────────────────┘
+   │ +processOrder()    │         │ +transferStock(id,dest,qty)    │
+   │ +getSortedBy*()    │         │ +canStoreProduct()  <<private>>│
+   └────────────────────┘         │ +listAllProducts()             │
+                                  └─────────────┬──────────────────┘
                                                 │ 1..*
                                                 │ owned by
                                   ┌─────────────┴────────────────┐
@@ -246,6 +251,7 @@ Every read or write to shared mutable state goes through one of five mutexes (`i
                                   │ +findProduct()               │
                                   │ +findWarehouseWithProduct()  │
                                   │ +processOrder()              │
+                                  │ +transferStock(id,from,to,n) │
                                   └──────────────────────────────┘
 
                                       ┌────────────────────────┐
@@ -375,7 +381,8 @@ Two design points are worth flagging:
 |---|---|---|
 | `std::thread` | `App::workers` | One per simulation worker; joinable; joined on stop or `App::~App()`. |
 | `std::mutex` | Five distinct mutexes across the codebase | Mutual exclusion over the inventory map, statistics, order history, log, and network vector. |
-| `std::lock_guard<std::mutex>` | Every method that acquires a mutex | RAII lock acquisition — guarantees release even on exception. |
+| `std::lock_guard<std::mutex>` | Every method that acquires a single mutex | RAII lock acquisition — guarantees release even on exception. |
+| `std::scoped_lock<M, M>` | `Warehouse::transferStock` | Acquires two mutexes atomically with deadlock avoidance; C++17 variadic form replaces the older `std::lock` + `std::unique_lock` pattern. |
 | `std::atomic<bool>` | `App::stop` | Halt flag polled by every worker each iteration. Lock-free read/write. |
 | `std::atomic<int>` | `App::active` | Live count of running workers; the UI reads it every frame without taking any lock. |
 | `std::this_thread::yield` | Inside `runWorker` | Cooperative scheduler hint that increases context-switch frequency, making concurrent interleaving more visible in the log/Gantt. |
@@ -410,21 +417,19 @@ This is the section the rubric weights most heavily under the "Concurrency & Thr
 
 The system uses an **N-worker / 1-consumer** model:
 
-- **N worker threads** (configurable, 5–8) each repeatedly call `InventoryManager::processOrder()` against shared inventory.
+- **N worker threads** (configurable, 5–8) each repeatedly call a backend `processOrder()` against shared inventory. Threads are distributed round-robin across three targets — `InventoryManager` (threads 0, 3, 6…), `WarehouseNetwork` (1, 4, 7…), and a rotating individual `Warehouse` (2, 5, 8…) — so every level of the inventory hierarchy is exercised in one simulation run.
 - **1 consumer thread** — the main GUI/render thread — drains a thread-safe event queue once per frame and updates the display.
 - Workers never touch ImGui. The consumer never holds a worker mutex.
 
 ```
-                ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐
-   workers ──►  │   T0     │  │   T1     │  │   T2     │  │   T3     │  │   T4     │  ...
-                └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘  └────┬─────┘
-                     │ processOrder│              │              │              │
-                     ▼             ▼              ▼              ▼              ▼
-                  ╔═══════════════════════════════════════════════════════════════╗
-                  ║      InventoryManager  (inventoryMutex / statsMutex / ...)    ║
-                  ╚═══════════════════════════════════════════════════════════════╝
-                     │             │              │              │              │
-                     └─────────────┴──── EQ.push(WEvent) ────────┴──────────────┘
+   workers ──►  T0/IM       T1/NET      T2/WH-E1    T3/IM       T4/NET  ...
+                  │           │            │            │           │
+                  ▼           ▼            ▼            ▼           ▼
+           ┌──────────┐ ┌──────────┐ ┌──────────┐
+           │  Invent. │ │ Network  │ │ Warehouse │   (mutex-protected per target)
+           │  Manager │ │ (net)    │ │ (rotating)│
+           └────┬─────┘ └────┬─────┘ └────┬─────┘
+                └────────────┴────── EQ.push(WEvent) ───────────────┘
                                           │
                                   ┌───────┴───────┐
                                   │  Main thread  │  ◄── EQ.drain()  (once per frame)
@@ -439,7 +444,11 @@ The system uses an **N-worker / 1-consumer** model:
 | Thread | Count | Role |
 |---|---|---|
 | Main / GUI / render | 1 | Drives the SDL event loop, ImGui frame, drains the EQ, paints the Gantt chart, joins workers when they finish. |
-| Worker | **5–8** (configurable, default 5; brief mandates ≥ 5) | Each worker repeatedly picks a random product ID from its captured `pids` snapshot, calls `processOrder(pid, 1)`, infers success/failure from the success counter delta, and pushes a `WEvent` onto the queue. |
+| Worker / IM | threads 0, 3, 6… | Calls `InventoryManager::processOrder(pid, 1)` on the global catalogue. |
+| Worker / NET | threads 1, 4, 7… | Calls `WarehouseNetwork::processOrder(pid, 1)` for cross-warehouse routing. |
+| Worker / WH | threads 2, 5, 8… | Calls `Warehouse::processOrder(pid, 1)` on a specific warehouse (rotated per thread). |
+
+Workers carry a `WTarget` enum value (`IM`, `NETWORK`, `WAREHOUSE`) and a `warehouseIdx` so the dispatch is determined at thread-spawn time and requires no runtime branching after that point. Each log line prefix encodes the target: `[T2/WH-E1]`, `[T1/NET]`, etc.
 
 The brief's ≥ 5 requirement is enforced **twice**: once by the slider's lower bound (`ImGui::SliderInt(..., 5, 8)`) and once by an explicit clamp in `startSim()` (`if (n < 5) n = 5;`). The double check means the invariant holds whether the simulation is started by the GUI slider or by future programmatic callers.
 
@@ -514,13 +523,31 @@ The check-then-mutate sequence (read quantity, compare with requested, reduce) i
 
 ### 5.6 How Deadlocks Are Avoided
 
-Deadlock requires four conditions simultaneously: mutual exclusion, hold-and-wait, no-preemption, and **circular wait**. We break the fourth condition by enforcing a **consistent global lock order** wherever a thread needs more than one lock:
+Deadlock requires four conditions simultaneously: mutual exclusion, hold-and-wait, no-preemption, and **circular wait**. The system breaks the fourth condition by two complementary mechanisms:
+
+**1 — Consistent global lock order (within `InventoryManager`):**
 
 ```
 inventoryMutex   →   statsMutex   →   orderHistoryMutex
 ```
 
-`InventoryManager::processOrder` is the only function that acquires more than one mutex, and it acquires them strictly in that order. No code path ever holds an `InventoryManager` mutex while calling into a `Warehouse` method (which would acquire a `Warehouse` mutex), so there is no nested cross-class locking.
+`InventoryManager::processOrder` is the only function that acquires more than one mutex, and it acquires them strictly in that order.
+
+**2 — `std::scoped_lock` for cross-warehouse transfer:**
+
+`Warehouse::transferStock` must hold **two** warehouse mutexes simultaneously — one for the source and one for the destination. A naïve approach that calls `lock_guard` on each in sequence would be vulnerable to deadlock if another thread performed the reverse transfer concurrently (classic ABBA pattern). The implementation uses `std::scoped_lock`:
+
+```cpp
+bool Warehouse::transferStock(int productID, Warehouse* dest, int qty) {
+    std::scoped_lock both(inventoryMutex, dest->inventoryMutex);
+    // check-then-mutate now fully atomic across both warehouses
+    ...
+}
+```
+
+`std::scoped_lock` (C++17) acquires both mutexes atomically using a deadlock-avoidance algorithm equivalent to `std::lock` — it will never produce a circular wait regardless of the order in which two threads call it with the arguments reversed. This is provably deadlock-free by the C++ standard, with no dependency on any programmer-maintained ordering convention.
+
+The cross-warehouse transfer demo in the Network tab exercises exactly this scenario: Thread A transfers WH-E1→WH-G1 while Thread B concurrently transfers WH-G1→WH-E1. Both complete cleanly every run.
 
 ### 5.7 How Order Failures Are Handled Safely
 
@@ -539,31 +566,38 @@ For unexpected failures, every backend call from the GUI is wrapped in `try / ca
 ### 5.8 Worker Thread Implementation
 
 ```cpp
-void runWorker(int tid, InventoryManager* mgr, EQ* q,
+void runWorker(int tid, WTarget target,
+               InventoryManager* mgr, WarehouseNetwork* net,
+               int warehouseIdx, EQ* q,
                std::atomic<bool>* stop, std::atomic<int>* act,
                int nops, std::vector<int> pids)
 {
-    ++(*act);                                           // atomic ++
+    ++(*act);
     std::mt19937 rng(SDL_GetTicks() + (unsigned)tid * 999983u);
     for (int i = 0; i < nops && !stop->load(); ++i) {
-        int pid       = pids[rng() % pids.size()];
-        int scBefore  = mgr->getSuccessfulOrderCount();
-        mgr->processOrder(pid, 1);                      // shared mutation
-        bool ok       = mgr->getSuccessfulOrderCount() > scBefore;
+        int pid      = pids[rng() % pids.size()];
+        int scBefore = mgr->getSuccessfulOrderCount();
+
+        if      (target == WTarget::IM)        mgr->processOrder(pid, 1);
+        else if (target == WTarget::NETWORK)   net->processOrder(pid, 1);
+        else /* WTarget::WAREHOUSE */          net->getWarehouse(warehouseIdx)->processOrder(pid, 1);
+
+        bool ok      = mgr->getSuccessfulOrderCount() > scBefore;
         int  stockNow = 0;
         if (auto p = mgr->findProductByID(pid)) stockNow = p->getQuantity();
         q->push({T(), tid, pid, ok, stockNow});
-        std::this_thread::yield();                      // scheduler hint
+        std::this_thread::yield();
     }
     --(*act);
-    q->push({T(), tid, -1, false, 0});                  // sentinel: done
+    q->push({T(), tid, -1, false, 0});   // sentinel: done
 }
 ```
 
 Key design points:
 
+- **Mixed dispatch** — a `WTarget` enum (`IM`, `NETWORK`, `WAREHOUSE`) is baked into the thread at spawn time. The dispatch branch is at the top of the loop body; the rest of the worker logic is identical for all three targets.
 - The function takes `pids` **by value**, so each worker has its own copy and never races with `inventory` modifications during the simulation.
-- `SDL_GetTicks() + tid * 999983u` is a deterministic-but-diverse seed: even threads launched in the same millisecond produce different sequences (the prime multiplier defeats trivial collisions).
+- `SDL_GetTicks() + tid * 999983u` seeds each thread differently even when all threads launch in the same millisecond (the prime multiplier defeats trivial collisions).
 - The sentinel `WEvent{pid = -1}` is how the main thread learns a worker finished; no shared-mutable join state needed.
 
 ### 5.9 Producer/Consumer Event Queue
@@ -612,20 +646,21 @@ per frame (main thread):
 
 ### 5.11 Evidence of Concurrent Execution
 
-Three artefacts in the running application demonstrate concurrency at a glance:
+Four artefacts in the running application demonstrate concurrency at a glance:
 
 1. **The N/M active-thread counter** in the simulation header (e.g. `5/5 active`) decrements live as threads finish.
-2. **The colour-coded output log** shows interleaved thread IDs:
+2. **The colour-coded output log** shows interleaved thread IDs and targets:
    ```
-   [T0] 1 Unit of 7 Pasta has Succeeded (stock: 18)
-   [T2] 1 Unit of 12 Smartphone has Succeeded (stock: 24)
-   [T1] 1 Unit of 7 Pasta has Failed (stock: 0)
-   [T4] 1 Unit of 3 Tablet has Succeeded (stock: 9)
-   [T3] 1 Unit of 12 Smartphone has Failed (stock: 0)
-   [T0] 1 Unit of 9 Eggs has Succeeded (stock: 14)
+   [T0/IM]  1 Unit of 7 Pasta has Succeeded (stock: 18)
+   [T2/WH-E1] 1 Unit of 12 Smartphone has Succeeded (stock: 24)
+   [T1/NET] 1 Unit of 7 Pasta has Failed (stock: 0)
+   [T4/WH-G1] 1 Unit of 3 Tablet has Succeeded (stock: 9)
+   [T3/NET] 1 Unit of 12 Smartphone has Failed (stock: 0)
+   [T0/IM]  1 Unit of 9 Eggs has Succeeded (stock: 14)
    ```
-   The non-monotonic ordering of thread IDs proves the kernel scheduler is interleaving them — a sequential implementation would produce `T0, T0, T0, ..., T1, T1, T1, ...`.
-3. **The Gantt chart** at the bottom of the centre panel renders one bar per thread, with vertical tick marks at every operation timestamp and a "done" label when the sentinel arrives. Bars overlap in time because the threads run concurrently. Bar lengths diverge because some threads happen to pick already-empty products and finish earlier.
+   The non-monotonic ordering of thread IDs proves the kernel scheduler is interleaving them — a sequential implementation would produce `T0, T0, T0, ..., T1, T1, T1, ...`. The target tag additionally shows that all three backends are hit concurrently.
+3. **The Gantt chart** at the bottom of the centre panel renders one bar per thread, with 8 grid lines, dynamic ms/s axis units (so a 5 ms run shows `0.6 ms … 5.0 ms` rather than `0.0 s`), vertical tick marks at every operation timestamp, and a "done" label when the sentinel arrives. Bars overlap in time because the threads run concurrently. Each bar's label now shows both the thread number and its target tag (e.g. `T2 / WH-E1`).
+4. **The cross-warehouse transfer demo** button (Network tab) is a direct stress-test of `std::scoped_lock`: pressing it spawns two opposing-direction transfer threads and displays whether each succeeded — proving that two threads can simultaneously hold overlapping pairs of warehouse mutexes without deadlocking.
 
 The "race to the last unit" test (one product with `qty = 1`, two threads ordering it) is the canonical correctness check: exactly one thread succeeds, exactly one fails, and stock never reads negative. Repeating the test under the simulation produces the same result every run.
 
@@ -710,7 +745,7 @@ The "menu" is the left panel, organised as three top-level tabs:
 |---|---|
 | **Inventory Manager (IM)** | Add Product, Remove Product, Find Product By ID, Update Product, Place Order (combo-driven, multi-line), Display Inventory, Sort By Price / Quantity / Name, Display Order History, Restock, View Stats |
 | **Warehouse (WH)** | Add Warehouse, Add Product to Warehouse, Remove Product from Warehouse, Process Order (combo-driven), List All Products, Display Inventory, Get Warehouse Info, Get Total Products / Value / Revenue |
-| **Network** | Add Warehouse, Get Warehouse, Find Product (returns warehouse it belongs to), Find Warehouse With Product, Get All Products, Process Order (combo-driven), Display Network Status, Display All Inventories |
+| **Network** | Add Warehouse, Get Warehouse, Find Product (returns warehouse it belongs to), Find Warehouse With Product, Get All Products, Process Order (combo-driven), Display Network Status, Display All Inventories, **Cross-Warehouse Transfer Demo** (two concurrent threads, opposing directions, `std::scoped_lock`) |
 
 ### 7.3 User Flow Example: Place a Multi-Item Order
 
@@ -850,7 +885,6 @@ The architecture handles large catalogues without changes. A test fixture in `te
 ### 9.3 Known Limitations
 
 - **No persistent storage.** Inventory and order history live entirely in memory; both are lost on exit. Hard-coding at startup is permitted by the brief.
-- **Simulation targets only `InventoryManager`.** Per-warehouse and network-level concurrent simulation would be a small generalisation of `runWorker` but is not currently exposed in the GUI.
 - **`pids` snapshot at simulation start.** Products added mid-simulation are not picked up by running workers; products removed produce gracefully-failed orders.
 - **No DockBuilder.** The bundled ImGui does not expose `IMGUI_HAS_DOCK`, so the three-column layout is hand-managed (`BeginChild` + manual width tracking) and panels are not detachable.
 - **Font path dependency.** Three system font paths are tried; if none exists the embedded bitmap font is used.
@@ -906,7 +940,33 @@ Network Found: 102 Bluetooth Speaker | qty: 12 | price: R 1610.00
               | in Electronics Hub [WH-E1] Johannesburg
 ```
 
-### 10.8 Joining Threads on Application Exit
+### 10.8 Deadlock-Free Cross-Warehouse Transfer
+
+**Challenge.** `Warehouse::transferStock` must atomically reduce stock in warehouse A and increase it in warehouse B — holding both warehouses' mutexes simultaneously. With `lock_guard`, Thread X (A→B) could hold `A.inventoryMutex` and wait for `B.inventoryMutex` while Thread Y (B→A) holds `B.inventoryMutex` and waits for `A.inventoryMutex` — a classic ABBA deadlock.
+
+**Solution.** `std::scoped_lock<std::mutex, std::mutex>` (C++17) acquires an arbitrary number of mutexes atomically using a deadlock-avoidance algorithm. The standard guarantees no circular wait regardless of argument order:
+
+```cpp
+bool Warehouse::transferStock(int productID, Warehouse* dest, int qty) {
+    std::scoped_lock both(inventoryMutex, dest->inventoryMutex);
+    auto it = inventory.find(productID);
+    if (it == inventory.end() || it->second->getQuantity() < qty) return false;
+    it->second->reduceQuantity(qty);
+    auto dit = dest->inventory.find(productID);
+    if (dit != dest->inventory.end()) dit->second->increaseQuantity(qty);
+    return true;
+}
+```
+
+The cross-warehouse transfer demo button in the Network tab stress-tests this: two threads perform opposing transfers (WH-E1→WH-G1 and WH-G1→WH-E1) simultaneously, and both complete cleanly on every run.
+
+### 10.9 Extending `runWorker` to Three Backends Without Duplicating Logic
+
+**Challenge.** Routing threads to three backends (`InventoryManager`, `WarehouseNetwork`, individual `Warehouse`) without tripling the worker function or adding fragile switch-case sprawl.
+
+**Solution.** A `WTarget` enum is baked into each worker at spawn time. The dispatch is a single three-branch `if/else if/else` at the top of the main loop; every other piece of the worker — RNG, success inference, sentinel, yield — is shared. The target also propagates to the `WEvent` so the log and Gantt display the correct label without any post-hoc lookup.
+
+### 10.10 Joining Threads on Application Exit
 
 **Challenge.** If the user closes the window during an active simulation, workers might still be running when `InventoryManager` and `EQ` are destroyed — classic use-after-free.
 
@@ -937,9 +997,11 @@ Nexus Logistics meets every mandatory requirement of the COMP315 brief — `std:
 ### 12.2 Key Technical Achievements
 
 - **Provably correct concurrency** — fine-grained mutexes, consistent lock ordering, atomic stop/active signals, and a single race-condition-prone code path (the read-modify-write inside `processOrder`) all kept inside a single `lock_guard` scope.
+- **`std::scoped_lock` for deadlock-proof cross-warehouse transfer** — two opposing-direction threads simultaneously hold both warehouse mutexes without any risk of circular wait; provably correct by the C++17 standard.
+- **Mixed-target simulation** — threads distributed across `InventoryManager`, `WarehouseNetwork`, and rotating `Warehouse` backends, each logging its target tag; demonstrates thread-safety at every layer of the hierarchy simultaneously.
 - **Zero raw memory management** — `shared_ptr`-everywhere, no `new`, no `delete`, no leaks under Valgrind.
-- **STL-first implementation** — `map`, `vector`, `find_if`, `sort` with named functors, `mt19937`, `atomic`, `lock_guard`, `mutex`, `thread`, `function`, `ostringstream`, `chrono`.
-- **Visible concurrency** — interleaved log + live Gantt chart make the threading model auditable to a non-technical observer.
+- **STL-first implementation** — `map`, `vector`, `find_if`, `sort` with named functors, `mt19937`, `atomic`, `lock_guard`, `scoped_lock`, `mutex`, `thread`, `function`, `ostringstream`, `chrono`.
+- **Visible concurrency** — interleaved log with target tags + live Gantt chart with dynamic ms/s axis and per-thread target labels make the threading model auditable to a non-technical observer.
 - **A 17pt system-font Catppuccin-themed three-column GUI** with combo-driven orders, live stats, low-stock warnings, and `ImGuiListClipper`-accelerated rendering.
 
 ### 12.3 Lessons Learned

@@ -93,6 +93,25 @@ bool WarehouseNetwork::processOrder(int productID , int quantity)
         return false; //if warehouse not found then warehouse cant process
 }
 
+// Look up both warehouses under networkMutex, then delegate to
+// Warehouse::transferStock which handles the two-warehouse scoped_lock.
+bool WarehouseNetwork::transferStock(int productID,
+                                     const std::string& fromID,
+                                     const std::string& toID,
+                                     int quantity)
+{
+    std::shared_ptr<Warehouse> from, to;
+    {
+        std::lock_guard<std::mutex> lock(networkMutex);
+        for (const auto& w : warehouses) {
+            if (w->getID() == fromID) from = w;
+            if (w->getID() == toID)   to   = w;
+        }
+    }
+    if (!from || !to) return false;
+    return from->transferStock(productID, to.get(), quantity);
+}
+
 //statistics
 
 //get total products in ALL warehouses

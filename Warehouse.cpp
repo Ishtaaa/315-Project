@@ -137,6 +137,29 @@ std::vector<std::shared_ptr<Product>> Warehouse::listAllProducts() const
 }
 
 
+// Cross-warehouse transfer — deadlock-safe.
+// std::scoped_lock internally calls std::lock() which uses a deadlock-avoidance
+// algorithm (try-lock + back-off). Two threads calling transferStock with reversed
+// source/dest will NEVER deadlock, regardless of which thread acquires first.
+bool Warehouse::transferStock(int productID, Warehouse* dest, int quantity)
+{
+    if (!dest || quantity <= 0 || dest == this) return false;
+
+    // Acquire both inventoryMutexes atomically — ordering does not matter.
+    std::scoped_lock both(inventoryMutex, dest->inventoryMutex);
+
+    auto srcIt = inventory.find(productID);
+    if (srcIt == inventory.end()) return false;
+    if (srcIt->second->getQuantity() < quantity) return false;
+
+    auto dstIt = dest->inventory.find(productID);
+    if (dstIt == dest->inventory.end()) return false;
+
+    srcIt->second->reduceQuantity(quantity);
+    dstIt->second->increaseQuantity(quantity);
+    return true;
+}
+
 //order processing
 
 //process an order

@@ -8,8 +8,19 @@
 #include "backends/imgui_impl_opengl3.h"
 #include "backends/imgui_impl_sdl2.h"
 
-#include "backends/SDL.h"
-#include "backends/SDL_opengl.h"
+// On Windows, windows.h must precede OpenGL headers.
+#ifdef _WIN32
+#  ifndef WIN32_LEAN_AND_MEAN
+#    define WIN32_LEAN_AND_MEAN
+#  endif
+#  ifndef NOMINMAX
+#    define NOMINMAX
+#  endif
+#  include <windows.h>
+#endif
+
+#include <SDL.h>
+#include <SDL_opengl.h>
 
 #include <memory>
 #include <string>
@@ -77,6 +88,9 @@ static const ImVec4 kOKCol  = {0.65f,0.89f,0.63f,1.f};
 static const ImVec4 kErrCol = {0.95f,0.55f,0.66f,1.f};
 static const ImVec4 kSysCol = {0.73f,0.76f,0.87f,1.f};
 
+// -- Worker target (mixed-target simulation) -----------------------------------
+enum class WTarget { IM, NETWORK, WAREHOUSE };
+
 // -- Thread-safe event queue ---------------------------------------------------
 struct WEvent { float t; int tid, pid; bool ok; int stockNow; };
 
@@ -96,6 +110,8 @@ struct WRec {
     float tS = 0, tE = 0;
     int   ops = 0;
     std::vector<float> ot;
+    std::string label;   // "IM", "NET", or warehouse ID (e.g. "WH-E1")
+    WTarget target = WTarget::IM;
 };
 
 // -- Concurrency state ---------------------------------------------------------
@@ -156,8 +172,8 @@ struct OState {
 };
 
 // -- Forward declaration -------------------------------------------------------
-void runWorker(int, InventoryManager*, EQ*,
-               std::atomic<bool>*, std::atomic<int>*, int, std::vector<int>);
+void runWorker(int, WTarget, InventoryManager*, WarehouseNetwork*, std::string,
+               EQ*, std::atomic<bool>*, std::atomic<int>*, int, std::vector<int>);
 
 // -- Application state ---------------------------------------------------------
 struct App {
@@ -203,12 +219,14 @@ struct App {
                     ++w.ops;
                     if ((int)w.ot.size() < 400) w.ot.push_back(e.t);
                 }
-                // Format required by rubric: Thread ID, success/failure, updated stock
+                // Format: Thread ID, target, product, success/failure, stock
                 std::string pname = std::to_string(e.pid);
                 if (auto p = mgr.findProductByID(e.pid)) pname = p->getProductName();
-                char buf[160];
-                snprintf(buf, 160, "[T%d] 1 Unit of %d %s has %s  (stock: %d)",
-                         e.tid, e.pid, pname.c_str(),
+                const char* lbl = (e.tid < (int)cs.workers.size())
+                                  ? cs.workers[e.tid].label.c_str() : "?";
+                char buf[180];
+                snprintf(buf, 180, "[T%d/%s] 1 Unit of %d %s has %s  (stock: %d)",
+                         e.tid, lbl, e.pid, pname.c_str(),
                          e.ok ? "Succeeded" : "Failed", e.stockNow);
                 addLog(buf, e.ok ? kOKCol : kErrCol);
             }
@@ -221,29 +239,66 @@ struct App {
         }
     }
 
-    void startSim(InventoryManager& mgr) {
+    void startSim(InventoryManager& mgr, WarehouseNetwork& net) {
         stop.store(true);
         for (auto& t : threads) if (t.joinable()) t.join();
         threads.clear(); active.store(0); stop.store(false);
 
-        // Clamp defensively — slider already enforces these but guard against
-        // programmatic changes that could bypass the UI constraints.
         if (cs.cfgT   < 5) cs.cfgT   = 5;
         if (cs.cfgOps < 1) cs.cfgOps = 1;
 
-        cs.running = true; cs.tS = T();
-        cs.workers.assign(cs.cfgT, WRec{});
-        for (auto& w : cs.workers) w.tS = cs.tS;
-
-        std::vector<int> pids;
-        for (auto& p : mgr.getInventory()) pids.push_back(p->getProductID());
-        if (pids.empty()) {
-            addLog("Error: Inventory is empty - add products before simulating.", kErrCol);
+        // Build per-target product-ID lists
+        std::vector<int> pidsIM;
+        for (auto& p : mgr.getInventory()) pidsIM.push_back(p->getProductID());
+        if (pidsIM.empty()) {
+            addLog("Error: IM Inventory is empty - add products before simulating.", kErrCol);
             cs.running = false; return;
         }
-        for (int i = 0; i < cs.cfgT; ++i)
-            threads.emplace_back(runWorker, i, &mgr, &eq,
-                                 &stop, &active, cs.cfgOps, pids);
+
+        std::vector<int> pidsNet;
+        for (auto& p : net.getAllProducts()) pidsNet.push_back(p->getProductID());
+        if (pidsNet.empty()) pidsNet = pidsIM;
+
+        auto allWH = net.getAllWarehouses();
+
+        cs.running = true; cs.tS = T();
+        cs.workers.assign(cs.cfgT, WRec{});
+
+        int whRR = 0; // warehouse round-robin index
+        for (int i = 0; i < cs.cfgT; ++i) {
+            auto& w   = cs.workers[i];
+            w.tS      = cs.tS;
+
+            WTarget     tgt   = WTarget::IM;
+            std::string whID;
+            std::vector<int> pids = pidsIM;
+
+            int slot = i % 3;
+            if (slot == 0) {
+                tgt  = WTarget::IM;
+                w.label = "IM";
+            } else if (slot == 1) {
+                tgt  = WTarget::NETWORK;
+                pids = pidsNet;
+                w.label = "NET";
+            } else {
+                tgt = WTarget::WAREHOUSE;
+                if (!allWH.empty()) {
+                    auto wh = allWH[whRR % allWH.size()];
+                    whID = wh->getID();
+                    auto wp = wh->listAllProducts();
+                    pids.clear();
+                    for (auto& p : wp) pids.push_back(p->getProductID());
+                    if (pids.empty()) pids = pidsIM;
+                    ++whRR;
+                }
+                w.label = whID.empty() ? "WH" : whID;
+            }
+            w.target = tgt;
+
+            threads.emplace_back(runWorker, i, tgt, &mgr, &net, whID,
+                                 &eq, &stop, &active, cs.cfgOps, pids);
+        }
     }
 
     void stopSim() {
@@ -255,22 +310,48 @@ struct App {
     ~App() { stopSim(); }
 };
 
-// -- Worker --------------------------------------------------------------------
-void runWorker(int tid, InventoryManager* mgr, EQ* q,
-               std::atomic<bool>* stop, std::atomic<int>* act,
+// -- Worker (mixed-target) -----------------------------------------------------
+// target == IM        → calls InventoryManager::processOrder
+// target == NETWORK   → calls WarehouseNetwork::processOrder (routes to owning WH)
+// target == WAREHOUSE → calls Warehouse::processOrder directly on the named warehouse
+void runWorker(int tid, WTarget target,
+               InventoryManager* mgr, WarehouseNetwork* net, std::string whID,
+               EQ* q, std::atomic<bool>* stop, std::atomic<int>* act,
                int nops, std::vector<int> pids)
 {
     ++(*act);
     std::mt19937 rng((unsigned)(SDL_GetTicks() + (unsigned)tid * 999983u));
+
+    // Pre-resolve warehouse pointer for WAREHOUSE target (avoids per-op network scan)
+    std::shared_ptr<Warehouse> wh;
+    if (target == WTarget::WAREHOUSE && net)
+        wh = net->getWarehouse(whID);
+
     for (int i = 0; i < nops && !stop->load(); ++i) {
-        int pid = pids[rng() % pids.size()];
-        // Snapshot success count before; used to detect whether this call succeeded.
-        // Thread-safe: getSuccessfulOrderCount() is protected by statsMutex internally.
-        int scBefore = mgr->getSuccessfulOrderCount();
-        mgr->processOrder(pid, 1);
-        bool ok       = mgr->getSuccessfulOrderCount() > scBefore;
+        int  pid      = pids[rng() % pids.size()];
+        bool ok       = false;
         int  stockNow = 0;
-        if (auto p = mgr->findProductByID(pid)) stockNow = p->getQuantity();
+
+        if (target == WTarget::IM) {
+            // IM: infer success from monotonic counter snapshot
+            int scBefore = mgr->getSuccessfulOrderCount();
+            mgr->processOrder(pid, 1);
+            ok = mgr->getSuccessfulOrderCount() > scBefore;
+            if (auto p = mgr->findProductByID(pid)) stockNow = p->getQuantity();
+
+        } else if (target == WTarget::NETWORK) {
+            // NETWORK: processOrder returns bool directly
+            ok = net->processOrder(pid, 1);
+            if (auto p = net->findProduct(pid)) stockNow = p->getQuantity();
+
+        } else {
+            // WAREHOUSE: direct call on a specific warehouse
+            if (wh) {
+                ok = wh->processOrder(pid, 1);
+                if (auto p = wh->getProduct(pid)) stockNow = p->getQuantity();
+            }
+        }
+
         q->push({T(), tid, pid, ok, stockNow});
         std::this_thread::yield();
     }
@@ -519,7 +600,7 @@ void populateSampleNetwork(WarehouseNetwork& net) {
     // WH-E1: Electronics only (14 products — IDs 1-9 + 101-105)
     auto whe = std::make_shared<Warehouse>("WH-E1","Electronics Hub","Johannesburg",
                                            WarehouseType::ELECTRONICS, 300);
-    whe->addProduct(std::make_shared<Electronics>(  1,"Laptop",        1200.00,10,"Electronics",false,24,"Dell"));
+    whe->addProduct(std::make_shared<Electronics>(  1,"Laptop",        1200.00,40,"Electronics",false,24,"Dell"));
     whe->addProduct(std::make_shared<Electronics>(  2,"Smartphone",     800.00,18,"Electronics",false,12,"Samsung"));
     whe->addProduct(std::make_shared<Electronics>(  3,"Headphones",     120.00, 5,"Electronics",false, 6,"Sony"));
     whe->addProduct(std::make_shared<Electronics>(  4,"Tablet",         450.00, 3,"Electronics",false,18,"Apple"));
@@ -552,13 +633,17 @@ void populateSampleNetwork(WarehouseNetwork& net) {
     whf->addProduct(std::make_shared<Food>(204,"Brown Rice",    12.00, 40,"Food",false,"2027-03-01",0.00));
     whf->addProduct(std::make_shared<Food>(205,"Olive Oil",     45.00, 15,"Food",false,"2027-06-01",0.10));
 
-    // WH-G1: General — accepts both types (4 products — IDs 301-304)
+    // WH-G1: General — accepts both types (6 products — IDs 301-304 + transfer demo overlap)
+    // Products 1 and 15 mirror WH-E1 / WH-F1 stock so the cross-warehouse
+    // transfer demo (10-in / 10-out) always has a live product in both ends.
     auto whg = std::make_shared<Warehouse>("WH-G1","General Warehouse","Cape Town",
                                            WarehouseType::GENERAL, 400);
     whg->addProduct(std::make_shared<Electronics>(301,"HDMI Cable",   25.00,50,"Electronics",false, 6,"Ugreen"));
     whg->addProduct(std::make_shared<Electronics>(302,"Power Bank",  180.00,14,"Electronics",false,12,"Anker"));
     whg->addProduct(std::make_shared<Food>(303,"Instant Noodles",  3.50,80,"Food",false,"2027-01-01",0.00));
     whg->addProduct(std::make_shared<Food>(304,"Protein Bar",      8.00,45,"Food",false,"2026-12-01",0.12));
+    whg->addProduct(std::make_shared<Electronics>(  1,"Laptop",    1200.00,40,"Electronics",false,24,"Dell"));
+    whg->addProduct(std::make_shared<Food>(        15,"Pasta",        4.50,40,"Food",false,"2027-01-01",0.00));
 
     net.addWarehouse(whe);
     net.addWarehouse(whf);
@@ -1333,6 +1418,40 @@ void drawNetOps(App& app, WarehouseNetwork& net) {
         app.logBlock("--- All Inventories ---",
                      captureOut([&]{ net.displayAllInventories(); }), kSysCol);
     ImGui::PopID();
+
+    // -- Cross-Warehouse Transfer Demo ----------------------------------------
+    // Two threads simultaneously transfer 10 units in opposite directions
+    // between WH-E1 (Electronics Hub) and WH-G1 (General Warehouse).
+    // Both threads use Warehouse::transferStock which wraps std::scoped_lock over
+    // both warehouse mutexes — proving deadlock is impossible even with reversed
+    // acquisition order.
+    ImGui::Spacing();
+    ImGui::SeparatorText("Cross-Warehouse Transfer Demo");
+    ImGui::PushID("net_xfer");
+    ImGui::TextDisabled("10 units WH-E1->WH-G1  +  10 units WH-G1->WH-E1  (product: Laptop ID 1)");
+    ImGui::TextDisabled("Two threads acquire both warehouse mutexes via std::scoped_lock — deadlock-safe.");
+    ImGui::Spacing();
+    ImGui::PushStyleColor(ImGuiCol_Button,        {0.22f,0.32f,0.48f,1.f});
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {0.42f,0.60f,0.90f,0.80f});
+    if (ImGui::Button("  Transfer 10x2 (20 units total)  ", {0,32})) {
+        bool ok1 = false, ok2 = false;
+        // Thread A: WH-E1 -> WH-G1 (10 units of Laptop, product ID 1)
+        std::thread tA([&]{ ok1 = net.transferStock(1, "WH-E1", "WH-G1", 10); });
+        // Thread B: WH-G1 -> WH-E1 (10 units of Laptop, product ID 1)
+        std::thread tB([&]{ ok2 = net.transferStock(1, "WH-G1", "WH-E1", 10); });
+        tA.join();
+        tB.join();
+
+        ImVec4 c1 = ok1 ? kOKCol : kErrCol;
+        ImVec4 c2 = ok2 ? kOKCol : kErrCol;
+        app.addLog("--- Cross-Warehouse Transfer (scoped_lock demo) ---", kNTCol);
+        app.addLog(std::string("  [TA] WH-E1 -> WH-G1  10x Laptop  ") + (ok1 ? "Succeeded" : "Failed"), c1);
+        app.addLog(std::string("  [TB] WH-G1 -> WH-E1  10x Laptop  ") + (ok2 ? "Succeeded" : "Failed"), c2);
+        if (ok1 || ok2)
+            app.addLog("  Both threads used std::scoped_lock — no deadlock regardless of order.", kNTCol);
+    }
+    ImGui::PopStyleColor(2);
+    ImGui::PopID();
 }
 
 void drawOpsPanel(App& app, InventoryManager& mgr, WarehouseNetwork& net) {
@@ -1356,7 +1475,7 @@ void drawOpsPanel(App& app, InventoryManager& mgr, WarehouseNetwork& net) {
 // -----------------------------------------------------------------------------
 // CENTER PANEL - Output (main) + Thread controls + Gantt at bottom
 // -----------------------------------------------------------------------------
-void drawCenterPanel(App& app, InventoryManager& mgr) {
+void drawCenterPanel(App& app, InventoryManager& mgr, WarehouseNetwork& net) {
     CState& cs = app.cs;
     float now  = T();
 
@@ -1385,7 +1504,7 @@ void drawCenterPanel(App& app, InventoryManager& mgr) {
         ImGui::PushStyleColor(ImGuiCol_Button,        {0.27f,0.28f,0.35f,1.f});
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {0.65f,0.89f,0.63f,0.75f});
         if (ImGui::Button("  Start Simulation  ", {0,32})) {
-            app.startSim(mgr);
+            app.startSim(mgr, net);
             if (cs.running) {
                 char b[80];
                 snprintf(b, 80, "Simulation started: %d threads x %d ops/thread",
@@ -1446,11 +1565,18 @@ void drawCenterPanel(App& app, InventoryManager& mgr) {
     } else {
         float tRange;
         if (cs.running) {
-            tRange = std::max(now - cs.tS, 0.1f);
+            tRange = std::max(now - cs.tS, 0.002f);
         } else {
-            tRange = 0.1f;
-            for (auto& w : cs.workers) tRange = std::max(tRange, w.tE - cs.tS + 0.05f);
+            tRange = 0.002f;
+            for (auto& w : cs.workers) tRange = std::max(tRange, w.tE - cs.tS + 0.001f);
         }
+
+        // Choose display unit so axis labels are always readable numbers
+        const char* tUnit;
+        float       tScale;
+        if      (tRange < 0.01f) { tUnit = "ms"; tScale = 1000.f; }
+        else if (tRange < 1.f)   { tUnit = "ms"; tScale = 1000.f; }
+        else                     { tUnit = "s";  tScale = 1.f;    }
 
         ImGui::BeginChild("##gantt", {0, ganttH}, true, ImGuiWindowFlags_NoScrollbar);
         ImVec2     p0  = ImGui::GetCursorScreenPos();
@@ -1463,10 +1589,12 @@ void drawCenterPanel(App& app, InventoryManager& mgr) {
 
         dl->AddRectFilled(p0, {p0.x+lW+cW, p0.y+axH+nW*rH+4}, IM_COL32(8,10,16,255), 4.f);
 
-        for (int g = 0; g <= 6; ++g) {
-            float x = p0.x + lW + cW * g / 6.f;
+        const int kGridN = 8;
+        for (int g = 0; g <= kGridN; ++g) {
+            float x = p0.x + lW + cW * g / (float)kGridN;
             dl->AddLine({x, p0.y+axH}, {x, p0.y+axH+nW*rH+2}, IM_COL32(26,28,40,255));
-            char lb[12]; snprintf(lb, 12, "%.1fs", tRange * g / 6.f);
+            char lb[16];
+            snprintf(lb, 16, "%.1f%s", tRange * tScale * g / (float)kGridN, tUnit);
             dl->AddText({x+2, p0.y+2}, IM_COL32(60,65,85,255), lb);
         }
 
@@ -1476,8 +1604,14 @@ void drawCenterPanel(App& app, InventoryManager& mgr) {
             ImVec4      cv  = ImGui::ColorConvertU32ToFloat4(col);
             float       y   = p0.y + axH + i * rH;
 
-            char lb[12]; snprintf(lb, 12, "T%d", i);
-            dl->AddText({p0.x+4, y+(rH-ImGui::GetTextLineHeight())*0.5f}, col, lb);
+            char lb[24]; snprintf(lb, 24, "T%d", i);
+            dl->AddText({p0.x+2, y+(rH-ImGui::GetTextLineHeight())*0.5f}, col, lb);
+            // Show target label below thread number when row is tall enough
+            if (rH >= 22.f && !w.label.empty()) {
+                char tl[16]; snprintf(tl, 16, "%s", w.label.c_str());
+                dl->AddText({p0.x+2, y+(rH-ImGui::GetTextLineHeight())*0.5f + 11.f},
+                            IM_COL32(120,125,150,200), tl);
+            }
 
             float x0 = p0.x + lW;
             float x1 = p0.x + lW + std::min((w.done ? w.tE-cs.tS : now-cs.tS) / tRange, 1.f)*cW;
@@ -1633,9 +1767,15 @@ int main(int, char**) {
 
     {
         const char* fp[] = {
+            // Linux
             "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            "/usr/share/fonts/TTF/DejaVuSans.ttf", nullptr
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            // Windows — common system font locations
+            "C:/Windows/Fonts/segoeui.ttf",
+            "C:/Windows/Fonts/arial.ttf",
+            "C:/Windows/Fonts/calibri.ttf",
+            nullptr
         };
         bool ok = false;
         for (int i = 0; fp[i] && !ok; ++i)
@@ -1763,7 +1903,7 @@ int main(int, char**) {
         // Center - Output + Gantt
         ImGui::BeginChild("##center", {centerW, contentH}, false);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {12,10});
-        drawCenterPanel(app, mgr);
+        drawCenterPanel(app, mgr, net);
         ImGui::PopStyleVar();
         ImGui::EndChild();
         ImGui::SameLine(0,0);

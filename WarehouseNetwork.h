@@ -30,6 +30,10 @@ public:
     //order processing
     bool processOrder(int productID , int quantity);
 
+    // Concurrent-safe cross-warehouse stock transfer (10-in / 10-out demo).
+    bool transferStock(int productID, const std::string& fromID,
+                       const std::string& toID, int quantity);
+
     //statistics
     int getTotalProducts() const;
     int getTotalWarehouses() const;

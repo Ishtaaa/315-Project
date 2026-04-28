@@ -14,16 +14,21 @@
 				<Compiler>
 					<Add option="-g" />
 					<Add option="-std=c++17" />
+					<Add option="-Wall" />
+					<Add option="-pthread" />
+					<Add option="-DWIN32_LEAN_AND_MEAN" />
+					<Add option="-DNOMINMAX" />
+					<Add directory="." />
 					<Add directory="third_party/imgui" />
 					<Add directory="third_party/imgui/backends" />
 					<Add directory="third_party/SDL2/include/SDL2" />
 				</Compiler>
 				<Linker>
+					<Add option="-pthread" />
 					<Add directory="third_party/SDL2/lib" />
 					<Add library="mingw32" />
 					<Add library="SDL2main" />
 					<Add library="SDL2" />
-					<Add library="stdc++" />
 					<Add library="opengl32" />
 					<Add library="gdi32" />
 					<Add library="imm32" />
@@ -45,6 +50,11 @@
 				<Compiler>
 					<Add option="-O2" />
 					<Add option="-std=c++17" />
+					<Add option="-Wall" />
+					<Add option="-pthread" />
+					<Add option="-DWIN32_LEAN_AND_MEAN" />
+					<Add option="-DNOMINMAX" />
+					<Add directory="." />
 					<Add directory="third_party/imgui" />
 					<Add directory="third_party/imgui/backends" />
 					<Add directory="third_party/SDL2/include/SDL2" />
@@ -52,11 +62,11 @@
 				<Linker>
 					<Add option="-s" />
 					<Add option="-mwindows" />
+					<Add option="-pthread" />
 					<Add directory="third_party/SDL2/lib" />
 					<Add library="mingw32" />
 					<Add library="SDL2main" />
 					<Add library="SDL2" />
-					<Add library="stdc++" />
 					<Add library="opengl32" />
 					<Add library="gdi32" />
 					<Add library="imm32" />
@@ -71,13 +81,6 @@
 				</ExtraCommands>
 			</Target>
 		</Build>
-		<Compiler>
-			<Add option="-Wall" />
-			<Add option="-std=c++17" />
-			<Add directory="third_party/imgui" />
-			<Add directory="third_party/imgui/backends" />
-			<Add directory="third_party/SDL2/include/SDL2" />
-		</Compiler>
 		<Unit filename=".gitignore" />
 		<Unit filename="Electronics.cpp" />
 		<Unit filename="Electronics.h" />
